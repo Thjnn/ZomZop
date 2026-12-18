@@ -16,12 +16,12 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * Dữ liệu hoạt động demo DAYS ngày gần nhất + hôm nay: chấm công, đơn hàng (kèm lịch sử trạng thái, đánh giá).
+ * Dữ liệu hoạt động demo từ đầu tháng của 2 tháng trước tới hôm nay (đủ 3 tháng để xem lương, báo cáo theo tháng): chấm công, đơn hàng (kèm lịch sử trạng thái, đánh giá).
  * Chạy lại được: xoá đơn SIM- và chấm công (trừ lượt có ảnh khuôn mặt thật) trong khoảng ngày rồi tạo lại.
  */
 class DemoActivitySeeder extends Seeder
 {
-    private const DAYS = 60;
+    private const MONTHS_BACK = 2;
 
     private const LATE_REASONS  = ['Kẹt xe', 'Xe hư dọc đường', 'Mưa lớn', 'Con ốm, đưa đi khám', 'Ngủ quên'];
     private const EARLY_REASONS = ['Có việc gia đình', 'Không khoẻ', 'Đi học buổi tối'];
@@ -36,7 +36,7 @@ class DemoActivitySeeder extends Seeder
 
     public function run(): void
     {
-        $from  = today()->subDays(self::DAYS);
+        $from  = today()->subMonthsNoOverflow(self::MONTHS_BACK)->startOfMonth();
         $items = MenuItem::where('is_available', true)->get();
 
         if (Branch::count() === 0 || $items->isEmpty()) {

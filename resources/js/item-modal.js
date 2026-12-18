@@ -228,6 +228,9 @@ function updateModalTotal() {
 // ==================== EVENTS ====================
 
 document.addEventListener("DOMContentLoaded", () => {
+    // app.js nạp ở mọi trang (cả admin/manager) nhưng chỉ trang có component menu-item-modal mới có modal
+    if (!document.getElementById("modal-overlay")) return;
+
     // Overlay đóng modal
     document
         .getElementById("modal-overlay")

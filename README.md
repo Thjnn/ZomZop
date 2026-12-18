@@ -246,7 +246,7 @@ php artisan db:seed --class=UserSeeder              # thêm tài khoản mẫu c
 php artisan db:seed --class=ChatbotKeywordSeeder    # từ khoá chatbot mặc định
 php artisan db:seed --class=MenuItemToppingSeeder   # topping mẫu cho món burger
 php artisan db:seed --class=DemoRatingSeeder        # (tuỳ chọn) đánh giá sao, món Bán chạy, món đề xuất để demo
-php artisan db:seed --class=DemoActivitySeeder      # (tuỳ chọn) chấm công và đơn hàng 60 ngày gần nhất
+php artisan db:seed --class=DemoActivitySeeder      # (tuỳ chọn) chấm công và đơn hàng từ đầu tháng của 2 tháng trước tới hôm nay
 ```
 
 Các seeder trên chạy lại bao nhiêu lần cũng được. Hướng dẫn đầy đủ và cách tránh xung đột: [`docs/huong-dan-cap-nhat-code-cho-nhom.md`](docs/huong-dan-cap-nhat-code-cho-nhom.md).
