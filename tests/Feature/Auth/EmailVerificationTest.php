@@ -66,6 +66,21 @@ class EmailVerificationTest extends TestCase
         $this->assertNotNull($user->fresh()->email_verified_at);
     }
 
+    /** Header Host giả không lọt vào link trong thư: link luôn theo APP_URL */
+    public function test_mail_link_ignores_spoofed_host(): void
+    {
+        Notification::fake();
+        $this->post('http://evil.example/register', [
+            'name' => 'Khách Mới', 'email' => 'moi@gmail.com', 'phone' => '0901234567',
+            'password' => 'matkhau123', 'password_confirmation' => 'matkhau123',
+        ]);
+        $user = User::where('email', 'moi@gmail.com')->first();
+
+        $url = $this->verifyUrl($user);
+        $this->assertStringStartsWith(rtrim(config('app.url'), '/') . '/', $url);
+        $this->assertStringNotContainsString('evil.example', $url);
+    }
+
     /** Mở link trên máy khác (chưa đăng nhập) vẫn xác thực được */
     public function test_link_works_without_login(): void
     {

@@ -44,7 +44,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Thư xác thực email: link ký trên đường dẫn tương đối (qua tunnel, web nhận request với tên máy nội bộ
         // khác link https), thư viết tiếng Việt
-        VerifyEmail::createUrlUsing(fn ($user) => url(URL::temporarySignedRoute('verification.verify', now()->addMinutes(60), [
+        VerifyEmail::createUrlUsing(fn ($user) => self::mailUrl(URL::temporarySignedRoute('verification.verify', now()->addMinutes(60), [
             'id'   => $user->getKey(),
             'hash' => sha1($user->getEmailForVerification()),
         ], absolute: false)));
@@ -61,5 +61,14 @@ class AppServiceProvider extends ServiceProvider
 
         // Chatbot: mỗi khách tối đa 10 tin/phút (tiết kiệm quota Gemini)
         RateLimiter::for('chatbot', fn (Request $request) => Limit::perMinute(10)->by('chatbot:' . ($request->user()?->id ?? $request->ip())));
+    }
+
+    /**
+     * Link gửi trong thư: gắn đường dẫn đã ký vào APP_URL, không lấy theo header Host của request
+     * (kẻ gian giả Host thì link trong thư nạn nhân trỏ về máy của chúng, lộ chữ ký).
+     */
+    public static function mailUrl(string $relativePath): string
+    {
+        return rtrim(config('app.url'), '/') . $relativePath;
     }
 }

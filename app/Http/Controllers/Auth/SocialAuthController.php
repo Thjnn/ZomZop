@@ -158,7 +158,7 @@ class SocialAuthController extends AuthController
         // Nếu tạo ngay, kẻ xấu có thể gõ email của người khác rồi chiếm tài khoản đó về sau.
         $email = Str::lower($data['email']);
         // Ký trên đường dẫn tương đối: qua tunnel, web nhận request với tên máy nội bộ khác link https
-        $url = url(URL::temporarySignedRoute('social.verify', now()->addMinutes(60), [
+        $url = \App\Providers\AppServiceProvider::mailUrl(URL::temporarySignedRoute('social.verify', now()->addMinutes(60), [
             'provider' => $pending['provider'],
             'id'       => $pending['id'],
             'name'     => $pending['name'],
