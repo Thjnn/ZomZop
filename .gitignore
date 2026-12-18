@@ -28,3 +28,9 @@ Thumbs.db
 
 # Ảnh người dùng tải lên khi chạy (avatar...)
 /public/uploads/
+/graphify-out/
+
+# Skill của Claude Code: cài lại theo skills-lock.json, không đưa vào repo
+/.agents/
+/.claude/skills/
+/.claude/settings.local.json
