@@ -16,7 +16,15 @@ class UserSeeder extends Seeder
         // Thành viên nhóm cập nhật: php artisan db:seed --class=UserSeeder && php artisan db:seed --class=SalaryConfigSeeder
 
         $password = Hash::make('12345678');
-        $make = fn (array $attrs) => User::withTrashed()->firstOrCreate(['email' => $attrs['email']], $attrs + ['password' => $password, 'is_active' => true]);
+        // Tài khoản mẫu coi như đã xác thực email (email_verified_at không nằm trong fillable nên gán riêng)
+        $make = function (array $attrs) use ($password) {
+            $user = User::withTrashed()->firstOrCreate(['email' => $attrs['email']], $attrs + ['password' => $password, 'is_active' => true]);
+            if ($user->wasRecentlyCreated) {
+                $user->forceFill(['email_verified_at' => now()])->save();
+            }
+
+            return $user;
+        };
 
         $make(['name' => 'Admin ZomZop', 'email' => 'admin@zomzop.com', 'role' => 'admin']);
         $make(['name' => 'Khách hàng mẫu', 'email' => 'customer@zomzop.com', 'role' => 'customer', 'phone' => '0901234567']);

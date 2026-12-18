@@ -56,10 +56,13 @@ class AccountRealDataTest extends TestCase
         $this->get('/notifications')->assertRedirect(route('login'));
     }
 
-    public function test_chatbot_is_for_customers_only(): void
+    public function test_chatbot_treats_staff_as_guest_without_customer_data(): void
     {
+        // Nhân viên không thấy khung chat trên giao diện; gọi thẳng API thì được trả lời như khách vãng lai
         $this->actingAs($this->makeUser('staff', $this->makeBranch()))
-            ->postJson('/chatbot/message', ['message' => 'xin chào'])
-            ->assertForbidden();
+            ->postJson('/chatbot/message', ['message' => 'kiểm tra đơn hàng của tôi'])
+            ->assertOk()
+            ->assertJsonPath('link_url', route('login'));
+        $this->assertDatabaseCount('ai_chat_sessions', 0);
     }
 }

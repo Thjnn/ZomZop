@@ -58,7 +58,19 @@ class AccountController extends Controller
         }
 
         $data['email_opted_in'] = $request->boolean('email_opted_in');
+
+        // Đổi email → phải xác thực lại email mới (mới đặt hàng được)
+        $emailChanged = strcasecmp($data['email'], $user->email) !== 0;
+        if ($emailChanged) {
+            $data['email_verified_at'] = null;
+        }
         $user->forceFill($data)->save();
+
+        if ($emailChanged) {
+            \App\Http\Controllers\Auth\EmailVerificationController::sendTo($user);
+
+            return redirect()->route('verification.notice')->with('success', 'Đã lưu thông tin. Hãy mở email mới để xác thực.');
+        }
 
         return back()->with('success', 'Đã lưu thông tin cá nhân.');
     }

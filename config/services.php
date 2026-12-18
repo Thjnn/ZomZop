@@ -43,24 +43,26 @@ return [
         'holder'  => env('BANK_ACCOUNT_HOLDER'),
     ],
 
-    // Đăng nhập bằng Google / Facebook. Chưa điền client_id thì nút tương ứng tự ẩn.
-    // URL trả về phải khai báo y hệt trong Google Cloud Console / Meta for Developers.
+    // Đăng nhập bằng Google / Facebook. Chưa điền client_id thì bấm nút sẽ báo chưa cấu hình.
+    // URL trả về mặc định = <địa chỉ đang mở web>/auth/{google|facebook}/callback, ví dụ
+    // http://localhost:8000/auth/google/callback; phải khai báo y hệt trong Google Cloud Console / Meta for Developers.
+    // Muốn ép cố định một URL thì điền GOOGLE_REDIRECT_URI / FACEBOOK_REDIRECT_URI.
     'google' => [
         'client_id'     => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
-        'redirect'      => env('APP_URL').'/auth/google/callback',
+        'redirect'      => env('GOOGLE_REDIRECT_URI'),
     ],
 
     'facebook' => [
         'client_id'     => env('FACEBOOK_CLIENT_ID'),
         'client_secret' => env('FACEBOOK_CLIENT_SECRET'),
-        'redirect'      => env('APP_URL').'/auth/facebook/callback',
+        'redirect'      => env('FACEBOOK_REDIRECT_URI'),
     ],
 
     'gemini' => [
         'key'   => env('GEMINI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-3.1-flash-lite'),
-        'timeout' => (int) env('GEMINI_TIMEOUT', 180), // giây
+        'timeout' => (int) env('GEMINI_TIMEOUT', 15), // giây; Chatbot tự giới hạn tối đa 25 giây
     ],
 
 ];

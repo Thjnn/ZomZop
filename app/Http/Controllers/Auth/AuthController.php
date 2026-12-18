@@ -79,7 +79,11 @@ class AuthController extends Controller
         // Validate
         $request->validate([
             'name'     => 'required|string|max:255',
-            'email'    => 'required|email|unique:users,email',
+            'email'    => ['required', 'email', 'max:150', function ($attribute, $value, $fail) {
+                if (User::where('email', $value)->exists() && !$this->releaseStaleUnverified($value)) {
+                    $fail('Email này đã được sử dụng.');
+                }
+            }],
             'phone'    => 'required|string|max:15',
             'password' => 'required|min:6|confirmed', // confirmed = phải có password_confirmation
         ], [
@@ -103,10 +107,34 @@ class AuthController extends Controller
             'is_active' => true,
         ]);
 
-        // Đăng nhập luôn sau khi đăng ký
+        // Đăng nhập luôn, nhưng phải bấm link trong thư xác thực mới đặt hàng được
         Auth::login($user);
+        $request->session()->regenerate();
 
-        return redirect()->route('home')->with('success', 'Đăng ký thành công! Chào mừng bạn đến với ZomZop 🎉');
+        $sent = EmailVerificationController::sendTo($user);
+
+        return redirect()->route('verification.notice')->with($sent ? 'success' : 'warning', $sent
+            ? 'Đăng ký thành công! Hãy mở email để xác thực tài khoản.'
+            : 'Đăng ký thành công nhưng chưa gửi được thư xác thực, bạn bấm "Gửi lại thư xác thực" nhé.');
+    }
+
+    /**
+     * Có người đăng ký email này trước nhưng không bao giờ xác thực (có thể là người khác gõ nhầm/cố ý):
+     * quá 24 giờ, chưa có đơn hàng thì giải phóng email cho chủ thật đăng ký. Trả về true nếu đã giải phóng.
+     */
+    private function releaseStaleUnverified(string $email): bool
+    {
+        $old = User::where('email', $email)->first();
+        if (!$old || $old->role !== 'customer' || $old->hasVerifiedEmail()
+            || $old->created_at?->gt(now()->subDay()) || $old->orders()->exists()) {
+            return false;
+        }
+
+        // Giống xoá tài khoản: đổi email để nhả ràng buộc unique, rồi xoá mềm
+        $old->forceFill(['email' => "released-{$old->id}-{$old->email}", 'google_id' => null, 'facebook_id' => null])->save();
+        $old->delete();
+
+        return true;
     }
 
     /** Xử lý đăng xuất */

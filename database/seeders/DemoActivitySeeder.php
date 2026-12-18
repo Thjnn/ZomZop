@@ -72,10 +72,13 @@ class DemoActivitySeeder extends Seeder
     {
         $names = ['Nguyễn Minh Anh', 'Trần Quốc Bảo', 'Lê Thu Hà', 'Phạm Gia Huy', 'Võ Ngọc Lan', 'Đặng Tuấn Kiệt', 'Bùi Khánh Linh', 'Hoàng Đức Nam'];
         foreach ($names as $i => $name) {
-            User::firstOrCreate(['email' => 'khach' . ($i + 1) . '@demo.zomzop.test'], [
+            $user = User::firstOrCreate(['email' => 'khach' . ($i + 1) . '@demo.zomzop.test'], [
                 'name' => $name, 'password' => Hash::make('password'), 'role' => 'customer',
                 'phone' => '09' . str_pad((string) (12345670 + $i), 8, '0', STR_PAD_LEFT),
             ]);
+            if ($user->wasRecentlyCreated) {
+                $user->forceFill(['email_verified_at' => now()])->save();
+            }
         }
 
         return User::where('role', 'customer')->get();

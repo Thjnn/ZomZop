@@ -20,11 +20,22 @@ Route::middleware('guest')->group(function () {
         ->whereIn('provider', ['google', 'facebook'])->name('social.redirect');
     Route::get('/auth/{provider}/callback', [\App\Http\Controllers\Auth\SocialAuthController::class, 'callback'])
         ->whereIn('provider', ['google', 'facebook'])->name('social.callback');
+    // Tài khoản Facebook không có email (đăng ký bằng số điện thoại): hỏi email trước khi tạo tài khoản
+    Route::get('/auth/social/email', [\App\Http\Controllers\Auth\SocialAuthController::class, 'showEmailForm'])->name('social.email');
+    Route::post('/auth/social/email', [\App\Http\Controllers\Auth\SocialAuthController::class, 'storeEmail'])->middleware('throttle:5,1');
+    Route::get('/auth/social/verify', [\App\Http\Controllers\Auth\SocialAuthController::class, 'verifyEmail'])->middleware('signed:relative')->name('social.verify');
 });
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    // Xác thực email sau khi đăng ký bằng mật khẩu
+    Route::get('/email/verify', [\App\Http\Controllers\Auth\EmailVerificationController::class, 'notice'])->name('verification.notice');
+    Route::post('/email/verification-notification', [\App\Http\Controllers\Auth\EmailVerificationController::class, 'send'])
+        ->middleware('throttle:3,1')->name('verification.send');
 });
+// Link trong thư: không bắt đăng nhập (khách hay mở thư trên điện thoại), link đã ký và hết hạn sau 60 phút
+Route::get('/email/verify/{id}/{hash}', [\App\Http\Controllers\Auth\EmailVerificationController::class, 'verify'])
+    ->middleware(['signed:relative', 'throttle:6,1'])->whereNumber('id')->name('verification.verify');
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
@@ -53,17 +64,18 @@ Route::middleware('auth')->group(function () {
     Route::get('/favorites/ids', [FavoriteController::class, 'ids'])->name('favorites.ids');
     Route::get('/favorites', [FavoriteController::class, 'index'])->name('favorites.index');
 
-    Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
-    Route::post('/checkout/store', [CheckoutController::class, 'store'])->name('checkout.store');
+    // Đặt hàng cần email đã xác thực (tài khoản đăng ký bằng mật khẩu phải bấm link trong thư trước)
+    Route::get('/checkout', [CheckoutController::class, 'index'])->middleware('verified')->name('checkout.index');
+    Route::post('/checkout/store', [CheckoutController::class, 'store'])->middleware('verified')->name('checkout.store');
     Route::get('/order/{orderCode}', [CheckoutController::class, 'success'])->name('order.success');
 });
 
-// Chatbot khách hàng (từ khoá + Gemini) — chỉ khách đã đăng nhập
-Route::middleware(['auth', 'role:customer'])->group(function () {
-    Route::get('/chatbot/messages', [App\Http\Controllers\ChatbotController::class, 'messages'])->name('chatbot.messages');
-    Route::post('/chatbot/message', [App\Http\Controllers\ChatbotController::class, 'send'])
-        ->middleware('throttle:chatbot')->name('chatbot.send');
-});
+// Trợ lý chat (dữ liệu cửa hàng + từ khoá + Gemini). Khách chưa đăng nhập cũng hỏi được (lịch sử lưu theo phiên)
+Route::get('/chatbot/messages', [App\Http\Controllers\ChatbotController::class, 'messages'])->name('chatbot.messages');
+Route::post('/chatbot/message', [App\Http\Controllers\ChatbotController::class, 'send'])
+    ->middleware('throttle:chatbot')->name('chatbot.send');
+Route::post('/chatbot/reset', [App\Http\Controllers\ChatbotController::class, 'reset'])
+    ->middleware('throttle:chatbot')->name('chatbot.reset');
 
 Route::get('/menu', function () {
     return view('account.menu');
@@ -83,6 +95,8 @@ Route::get('/coupons', function () {
 Route::get('/about-us', function () { return view('pages.about-us'); })->name('about-us');
 Route::get('/support', function () { return view('pages.support'); })->name('support');
 Route::get('/privacy-policy', function () { return view('pages.privacy-policy'); })->name('privacy-policy');
+// Hướng dẫn xoá dữ liệu: Facebook yêu cầu khai báo trang này trước khi cho ứng dụng chạy công khai (Live)
+Route::get('/xoa-du-lieu', function () { return view('pages.data-deletion'); })->name('data-deletion');
 // Thanh toán, giao hàng, điều khoản: một trang, footer link tới từng mục (#thanh-toan, #giao-hang, #dieu-khoan)
 Route::get('/chinh-sach', function () { return view('pages.policies'); })->name('policies');
 

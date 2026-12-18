@@ -297,23 +297,33 @@
             <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
         </svg>
     </button>
-    @auth
-    <div id="chatbot-panel" role="dialog" aria-label="Trợ lý ZomZop" class="hidden fixed bottom-36 right-6 z-50 w-[calc(100vw-3rem)] max-w-sm h-[28rem] max-h-[70vh]">
+    <div id="chatbot-panel" role="dialog" aria-label="Trợ lý ZomZop"
+        data-messages-url="{{ route('chatbot.messages') }}" data-send-url="{{ route('chatbot.send') }}" data-reset-url="{{ route('chatbot.reset') }}"
+        class="hidden fixed bottom-36 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] max-w-sm h-[34rem] max-h-[75vh]">
         <div class="flex flex-col h-full bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden">
-            <div class="flex items-center justify-between px-4 py-3 bg-red-500 text-white">
-                <p class="font-semibold text-sm">Trợ lý ZomZop</p>
-                <button id="chatbot-close" type="button" aria-label="Đóng chat" class="text-white/80 hover:text-white text-xl leading-none cursor-pointer">×</button>
+            <div class="flex items-center justify-between gap-2 px-4 py-3 bg-red-500 text-white">
+                <div class="min-w-0">
+                    <p class="font-semibold text-sm leading-tight">Trợ lý ZomZop</p>
+                    <p class="text-[11px] text-white/80 leading-tight">Tư vấn món, giá, mã giảm giá, đơn hàng</p>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button id="chatbot-reset" type="button" title="Bắt đầu cuộc trò chuyện mới" aria-label="Xoá hội thoại"
+                        class="p-1.5 rounded-full text-white/80 hover:text-white hover:bg-white/10 cursor-pointer">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                    </button>
+                    <button id="chatbot-close" type="button" aria-label="Đóng chat" class="px-1.5 text-white/80 hover:text-white text-xl leading-none cursor-pointer">×</button>
+                </div>
             </div>
-            <div id="chatbot-messages" aria-live="polite" class="flex-1 overflow-y-auto p-4 space-y-3 text-sm bg-slate-50"></div>
-            <p class="px-3 pt-2 text-[11px] text-slate-400 text-center">Trợ lý chỉ gợi ý tham khảo, bạn là người quyết định. Giá có thể thay đổi.</p>
+            <div id="chatbot-messages" aria-live="polite" class="flex-1 overflow-y-auto p-3 space-y-3 text-sm bg-slate-50"></div>
+            <div id="chatbot-suggestions" class="flex gap-2 overflow-x-auto px-3 pt-2 empty:hidden"></div>
+            <p class="px-3 pt-1 text-[11px] text-slate-400 text-center">Trợ lý chỉ gợi ý tham khảo, bạn là người quyết định. Giá có thể thay đổi.</p>
             <form id="chatbot-form" class="flex gap-2 p-3 border-t border-slate-100">
-                <input name="message" maxlength="500" autocomplete="off" required placeholder="Hỏi về món ăn, calo, mã giảm giá…" aria-label="Tin nhắn"
+                <input name="message" maxlength="500" autocomplete="off" required placeholder="Hỏi về món ăn, giá, mã giảm giá…" aria-label="Tin nhắn"
                     class="flex-1 min-w-0 bg-slate-100 px-3 py-2 rounded-full text-sm border border-transparent focus:bg-white focus:border-red-400 focus:outline-hidden">
-                <button class="px-4 py-2 rounded-full bg-red-500 hover:bg-red-600 text-white text-sm font-semibold cursor-pointer">Gửi</button>
+                <button class="px-4 py-2 rounded-full bg-red-500 hover:bg-red-600 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer">Gửi</button>
             </form>
         </div>
     </div>
-    @endauth
     @endif
 
     {{-- Toast thông báo --}}

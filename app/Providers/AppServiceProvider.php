@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Models\User;
 use App\Support\SavedCart;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Http\Request;
@@ -39,6 +41,16 @@ class AppServiceProvider extends ServiceProvider
             URL::forceRootUrl(config('app.url'));
             URL::forceScheme('https');
         }
+
+        // Thư xác thực email: link ký trên đường dẫn tương đối (qua tunnel, web nhận request với tên máy nội bộ
+        // khác link https), thư viết tiếng Việt
+        VerifyEmail::createUrlUsing(fn ($user) => url(URL::temporarySignedRoute('verification.verify', now()->addMinutes(60), [
+            'id'   => $user->getKey(),
+            'hash' => sha1($user->getEmailForVerification()),
+        ], absolute: false)));
+        VerifyEmail::toMailUsing(fn ($user, string $url) => (new MailMessage)
+            ->subject('Xác thực email tài khoản ZomZop')
+            ->view('emails.verify-email', ['url' => $url, 'user' => $user]));
 
         // Đăng nhập (mật khẩu, Google/Facebook, cookie "ghi nhớ") → lấy lại giỏ đã lưu
         Event::listen(Login::class, function (Login $event) {

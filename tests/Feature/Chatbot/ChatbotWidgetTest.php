@@ -25,11 +25,19 @@ class ChatbotWidgetTest extends TestCase
             ->assertSee('id="chatbot-panel"', false);
     }
 
-    public function test_guest_sees_bubble_but_no_panel(): void
+    public function test_guest_also_gets_chat_panel(): void
     {
         $this->get('/search')
             ->assertOk()
             ->assertSee('id="chatbot-toggle"', false)
-            ->assertDontSee('id="chatbot-panel"', false);
+            ->assertSee('id="chatbot-panel"', false)
+            ->assertSee('data-send-url="' . route('chatbot.send') . '"', false);
+    }
+
+    public function test_staff_do_not_get_chat(): void
+    {
+        $this->actingAs($this->makeUser('staff', $this->makeBranch()))
+            ->get('/search')
+            ->assertDontSee('id="chatbot-toggle"', false);
     }
 }

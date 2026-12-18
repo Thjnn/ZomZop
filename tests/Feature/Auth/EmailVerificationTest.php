@@ -1,0 +1,144 @@
+<?php
+
+namespace Tests\Feature\Auth;
+
+use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Tests\TestCase;
+
+class EmailVerificationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function register(string $email = 'moi@gmail.com')
+    {
+        return $this->post('/register', [
+            'name' => 'Khách Mới', 'email' => $email, 'phone' => '0901234567',
+            'password' => 'matkhau123', 'password_confirmation' => 'matkhau123',
+        ]);
+    }
+
+    /** Lấy link trong thư xác thực đã gửi cho $user */
+    private function verifyUrl(User $user): string
+    {
+        $url = null;
+        Notification::assertSentTo($user, VerifyEmail::class, function ($n) use ($user, &$url) {
+            $url = $n->toMail($user)->viewData['url'];
+            return true;
+        });
+
+        return $url;
+    }
+
+    public function test_register_sends_mail_and_account_is_unverified(): void
+    {
+        Notification::fake();
+
+        $this->register()->assertRedirect(route('verification.notice'));
+
+        $user = User::where('email', 'moi@gmail.com')->first();
+        $this->assertNull($user->email_verified_at);
+        $this->assertAuthenticatedAs($user);
+        Notification::assertSentTo($user, VerifyEmail::class);
+        $this->get(route('verification.notice'))->assertOk()->assertSee('moi@gmail.com');
+    }
+
+    public function test_unverified_customer_cannot_checkout(): void
+    {
+        Notification::fake();
+        $this->register();
+
+        $this->get('/checkout')->assertRedirect(route('verification.notice'));
+        $this->post('/checkout/store')->assertRedirect(route('verification.notice'));
+    }
+
+    public function test_link_in_mail_verifies_account(): void
+    {
+        Notification::fake();
+        $this->register();
+        $user = User::where('email', 'moi@gmail.com')->first();
+
+        $this->get($this->verifyUrl($user))->assertRedirect(route('home'));
+
+        $this->assertNotNull($user->fresh()->email_verified_at);
+    }
+
+    /** Mở link trên máy khác (chưa đăng nhập) vẫn xác thực được */
+    public function test_link_works_without_login(): void
+    {
+        Notification::fake();
+        $this->register();
+        $user = User::where('email', 'moi@gmail.com')->first();
+        $url = $this->verifyUrl($user);
+        auth()->logout();
+
+        $this->get($url)->assertRedirect(route('login'));
+        $this->assertNotNull($user->fresh()->email_verified_at);
+    }
+
+    public function test_tampered_or_expired_link_is_rejected(): void
+    {
+        Notification::fake();
+        $this->register();
+        $user = User::where('email', 'moi@gmail.com')->first();
+        $url = $this->verifyUrl($user);
+
+        $this->get(str_replace("/{$user->id}/", '/999/', $url))->assertForbidden();
+        $this->travel(61)->minutes();
+        $this->get($url)->assertForbidden();
+        $this->assertNull($user->fresh()->email_verified_at);
+    }
+
+    public function test_resend_mail(): void
+    {
+        Notification::fake();
+        $this->register();
+        $user = User::where('email', 'moi@gmail.com')->first();
+
+        $this->post(route('verification.send'))->assertSessionHas('success');
+        Notification::assertSentToTimes($user, VerifyEmail::class, 2);
+    }
+
+    public function test_changing_email_requires_verifying_again(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create(['role' => 'customer', 'is_active' => true]);
+
+        $this->actingAs($user)->put(route('account.update'), ['name' => $user->name, 'email' => 'email-moi@gmail.com'])
+            ->assertRedirect(route('verification.notice'));
+
+        $this->assertNull($user->fresh()->email_verified_at);
+        Notification::assertSentTo($user, VerifyEmail::class);
+    }
+
+    /** Ai đó đăng ký trước bằng email người khác rồi bỏ đó: sau 24 giờ chủ thật đăng ký lại được */
+    public function test_stale_unverified_account_is_released(): void
+    {
+        Notification::fake();
+        $old = User::factory()->unverified()->create(['email' => 'chu@gmail.com', 'role' => 'customer', 'created_at' => now()->subDays(2)]);
+
+        $this->register('chu@gmail.com')->assertRedirect(route('verification.notice'));
+
+        $this->assertSoftDeleted('users', ['id' => $old->id]);
+        $this->assertSame(1, User::where('email', 'chu@gmail.com')->count());
+    }
+
+    public function test_recent_unverified_account_still_blocks_email(): void
+    {
+        Notification::fake();
+        User::factory()->unverified()->create(['email' => 'chu@gmail.com', 'role' => 'customer']);
+
+        $this->register('chu@gmail.com')->assertSessionHasErrors('email');
+    }
+
+    public function test_verified_account_is_never_released(): void
+    {
+        Notification::fake();
+        User::factory()->create(['email' => 'chu@gmail.com', 'role' => 'customer', 'created_at' => now()->subDays(5)]);
+
+        $this->register('chu@gmail.com')->assertSessionHasErrors('email');
+    }
+}

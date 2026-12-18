@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Auth\Events\Verified;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/** Xác thực email cho khách đăng ký bằng mật khẩu */
+class EmailVerificationController extends Controller
+{
+    /** Trang "Kiểm tra hộp thư" */
+    public function notice(Request $request)
+    {
+        if ($request->user()->hasVerifiedEmail()) {
+            return redirect()->intended(route('home'));
+        }
+
+        return view('auth.verify-email');
+    }
+
+    /**
+     * Link trong thư (đã ký, hết hạn sau 60 phút). Không bắt đăng nhập: khách hay mở thư trên điện thoại.
+     * hash = sha1(email) để link cũ hết tác dụng khi khách đổi email.
+     */
+    public function verify(Request $request, int $id, string $hash)
+    {
+        $user = User::find($id);
+        if (!$user || !hash_equals(sha1($user->getEmailForVerification()), $hash)) {
+            return redirect()->route('login')->withErrors(['email' => 'Link xác thực không hợp lệ hoặc email đã thay đổi. Vui lòng gửi lại thư.']);
+        }
+
+        if (!$user->hasVerifiedEmail() && $user->markEmailAsVerified()) {
+            event(new Verified($user));
+        }
+
+        $message = 'Đã xác thực email thành công. Bạn có thể đặt hàng ngay!';
+
+        return $request->user()?->is($user)
+            ? redirect()->intended(route('home'))->with('success', $message)
+            : redirect()->route('login')->with('success', $message . ' Vui lòng đăng nhập.');
+    }
+
+    /** Gửi lại thư */
+    public function send(Request $request)
+    {
+        $user = $request->user();
+        if ($user->hasVerifiedEmail()) {
+            return redirect()->intended(route('home'));
+        }
+
+        return self::sendTo($user)
+            ? back()->with('success', 'Đã gửi lại thư xác thực, bạn kiểm tra hộp thư nhé.')
+            : back()->withErrors(['email' => 'Chưa gửi được thư lúc này, bạn thử lại sau ít phút nhé.']);
+    }
+
+    /** Gửi thư xác thực; máy chủ thư lỗi thì ghi log chứ không làm hỏng việc đăng ký / sửa hồ sơ */
+    public static function sendTo(User $user): bool
+    {
+        try {
+            $user->sendEmailVerificationNotification();
+
+            return true;
+        } catch (Throwable $e) {
+            Log::warning('Không gửi được thư xác thực email', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+}
