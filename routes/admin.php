@@ -74,13 +74,13 @@ Route::middleware(['auth', 'role:admin'])
         Route::get('/contact-messages', [ContactMessageController::class, 'index'])->name('contact-messages.index');
         Route::patch('/contact-messages/{contactMessage}/toggle', [ContactMessageController::class, 'toggle'])->name('contact-messages.toggle');
 
-        Route::get('/chatbot-keywords', [ChatbotKeywordController::class, 'index'])->name('chatbot-keywords.index');
-        Route::get('/chatbot-keywords/create', [ChatbotKeywordController::class, 'create'])->name('chatbot-keywords.create');
-        Route::post('/chatbot-keywords', [ChatbotKeywordController::class, 'store'])->name('chatbot-keywords.store');
-        Route::get('/chatbot-keywords/{chatbotKeyword}/edit', [ChatbotKeywordController::class, 'edit'])->name('chatbot-keywords.edit');
-        Route::put('/chatbot-keywords/{chatbotKeyword}', [ChatbotKeywordController::class, 'update'])->name('chatbot-keywords.update');
-        Route::patch('/chatbot-keywords/{chatbotKeyword}/toggle', [ChatbotKeywordController::class, 'toggle'])->name('chatbot-keywords.toggle');
-        Route::delete('/chatbot-keywords/{chatbotKeyword}', [ChatbotKeywordController::class, 'destroy'])->name('chatbot-keywords.destroy');
+        Route::get('/tu-khoa-tro-ly', [ChatbotKeywordController::class, 'index'])->name('chatbot-keywords.index');
+        Route::get('/tu-khoa-tro-ly/create', [ChatbotKeywordController::class, 'create'])->name('chatbot-keywords.create');
+        Route::post('/tu-khoa-tro-ly', [ChatbotKeywordController::class, 'store'])->name('chatbot-keywords.store');
+        Route::get('/tu-khoa-tro-ly/{chatbotKeyword}/edit', [ChatbotKeywordController::class, 'edit'])->name('chatbot-keywords.edit');
+        Route::put('/tu-khoa-tro-ly/{chatbotKeyword}', [ChatbotKeywordController::class, 'update'])->name('chatbot-keywords.update');
+        Route::patch('/tu-khoa-tro-ly/{chatbotKeyword}/toggle', [ChatbotKeywordController::class, 'toggle'])->name('chatbot-keywords.toggle');
+        Route::delete('/tu-khoa-tro-ly/{chatbotKeyword}', [ChatbotKeywordController::class, 'destroy'])->name('chatbot-keywords.destroy');
 
         Route::get('/logs', [LogController::class, 'index'])->name('logs.index');
 

@@ -28,3 +28,6 @@ Thumbs.db
 
 # Ảnh người dùng tải lên khi chạy (avatar...)
 /public/uploads/
+
+# Goi tam de dua code len host (co chua khoa bi mat)
+/_UpHost/

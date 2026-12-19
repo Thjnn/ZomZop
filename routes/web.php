@@ -71,10 +71,10 @@ Route::middleware('auth')->group(function () {
 });
 
 // Trợ lý chat (dữ liệu cửa hàng + từ khoá + Gemini). Khách chưa đăng nhập cũng hỏi được (lịch sử lưu theo phiên)
-Route::get('/chatbot/messages', [App\Http\Controllers\ChatbotController::class, 'messages'])->name('chatbot.messages');
-Route::post('/chatbot/message', [App\Http\Controllers\ChatbotController::class, 'send'])
+Route::get('/tro-ly/messages', [App\Http\Controllers\ChatbotController::class, 'messages'])->name('chatbot.messages');
+Route::post('/tro-ly/message', [App\Http\Controllers\ChatbotController::class, 'send'])
     ->middleware('throttle:chatbot')->name('chatbot.send');
-Route::post('/chatbot/reset', [App\Http\Controllers\ChatbotController::class, 'reset'])
+Route::post('/tro-ly/reset', [App\Http\Controllers\ChatbotController::class, 'reset'])
     ->middleware('throttle:chatbot')->name('chatbot.reset');
 
 Route::get('/menu', function () {
