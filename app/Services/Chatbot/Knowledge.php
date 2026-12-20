@@ -104,6 +104,13 @@ class Knowledge
             ->filter(fn (Coupon $c) => $c->isValid())->values();
     }
 
+    /** Topping phổ biến (tên không trùng), rẻ trước */
+    public function toppings(): Collection
+    {
+        return \App\Models\MenuItemTopping::query()->orderBy('price')->get(['name', 'price'])
+            ->unique(fn ($t) => mb_strtolower($t->name))->map(fn ($t) => ['name' => $t->name, 'price' => (int) $t->price])->values();
+    }
+
     public function branches(): Collection
     {
         return $this->branches ??= Branch::where('is_active', true)->orderBy('id')->get();

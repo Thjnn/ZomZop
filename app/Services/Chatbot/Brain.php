@@ -45,7 +45,7 @@ class Brain
         'sandwich' => ['sandwich', 'banh mi kep', 'sandwhich'],
         'ga-chien' => ['ga chien', 'ga ran', 'ga gion', 'canh ga', 'dui ga', 'fried chicken'],
         'sides'    => ['sides', 'side', 'mon phu', 'an kem', 'an vat', 'khoai', 'khoai tay', 'khoai chien', 'salad'],
-        'do-uong'  => ['do uong', 'nuoc', 'nuoc uong', 'nuoc ngot', 'tra', 'soda', 'coca', 'pepsi', 'sprite', 'drink', 'milo', 'tra sua'],
+        'do-uong'  => ['do uong', 'nuoc', 'nuoc uong', 'nuoc ngot', 'tra chanh', 'tra sua', 'soda', 'coca', 'pepsi', 'sprite', 'drink', 'milo', 'tra sua'],
         'combo'    => ['combo', 'set', 'phan an'],
     ];
 
@@ -62,6 +62,7 @@ class Brain
     ];
 
     private string $text = '';
+    private string $rawMessage = '';
     private array $history = [];
 
     public function __construct(private Knowledge $k)
@@ -77,9 +78,15 @@ class Brain
     public function analyze(string $message, array $history = []): array
     {
         $this->history = $history;
+        $this->rawMessage = $message;
         // "100.000đ" / "100,000" → "100000" trước khi bỏ dấu câu
         $raw = preg_replace('/(?<=\d)[.,](?=\d{3}(\D|$))/u', '', $message);
         $this->text = ' ' . ChatbotKeyword::normalize($raw) . ' ';
+
+        // Câu hỏi thường gặp, xã giao, ngoài phạm vi: trả lời ngay bằng câu soạn sẵn
+        if ($faq = $this->answerFaq()) {
+            return $this->result($faq[0], true, $faq[1]);
+        }
 
         $facts = [];
         foreach (['order', 'coupon', 'shipping', 'payment', 'branch', 'contact'] as $topic) {
@@ -113,8 +120,32 @@ class Brain
             return $this->result('calories', false, $this->answerCalories($items));
         }
 
+        // Món rẻ nhất / đắt nhất (có thể trong một danh mục)
+        if ($extreme = $this->extremeWanted()) {
+            return $this->result('extreme', true, $this->answerExtreme($extreme, $constraints['category']));
+        }
+
+        // Hỏi đặc điểm một món ("món đó có cay không", "Classic Burger có topping không")
+        if ($attr = $this->attributeAsked()) {
+            // Chỉ khi nói rõ món ("món đó", tên món); "có món chay không" là nhờ gợi ý, không phải hỏi về món trước
+            $target = $items->isNotEmpty() ? $items : ($this->is('that') ? $this->itemsFromLastAnswer() : collect());
+            if ($target->isNotEmpty() && !$wantRecommend && !$constraints['budget']) {
+                return $this->result('attribute', true, $this->answerAttribute($target, $attr));
+            }
+        }
+
+        // "Còn món khác không?" → gợi ý món chưa nhắc tới
+        if ($this->hasAny(['mon khac', 'con mon nao', 'con mon gi', 'con gi nua', 'goi y khac', 'them goi y', 'con nua khong', 'mon nao khac'])) {
+            return $this->result('others', true, $this->answerOthers());
+        }
+
+        // Món mới / nổi bật
+        if ($this->hasAny(['mon moi', 'moi ra', 'moi nhat', 'mon dac biet', 'dac san', 'signature'])) {
+            return $this->result('new', true, $this->answerNew());
+        }
+
         // Hỏi giá / hỏi về một món cụ thể (kể cả "món đó giá bao nhiêu" nhắc lại món vừa gợi ý)
-        if ($items->isEmpty() && ($wantPrice || $this->is('that')) && !$wantRecommend) {
+        if ($items->isEmpty() && ($this->is('that') || ($wantPrice && $this->contentWords() === [])) && !$wantRecommend) {
             $items = $this->itemsFromLastAnswer();
         }
         if ($items->isNotEmpty() && !$wantRecommend) {
@@ -187,7 +218,7 @@ class Brain
         'cheaper'    => ['re hon', 're nhat', 'mon re', 'gia re', 'tiet kiem', 'it tien', 'sinh vien'],
         'bestseller' => ['ban chay', 'hot', 'noi bat', 'pho bien', 'nhieu nguoi mua', 'best seller', 'bestseller', 'duoc yeu thich', 'top', 'yeu thich nhat'],
         'menu'       => ['thuc don', 'menu', 'co mon gi', 'ban gi', 'co nhung mon', 'cac mon', 'danh muc', 'co gi an', 'ban nhung gi', 'co gi'],
-        'that'       => ['mon do', 'mon nay', 'mon kia', 'cai do', 'cai nay', 'mon tren', 'mon dau', 'mon thu'],
+        'that'       => ['mon do', 'mon nay', 'mon kia', 'cai do', 'cai nay', 'mon tren', 'mon dau', 'mon thu', 'no co', 'no gia', 'no bao', 'mon vua roi', 'mon vua goi y', 'mon ay', 'cai ay'],
     ];
 
     private function is(string $intent): bool
@@ -215,7 +246,9 @@ class Brain
     /** Có cụm phủ định ngay trước $phrase ("không cay", "ko ăn bò", "dị ứng tôm") */
     private function negated(string $phrase): bool
     {
-        return (bool) preg_match('/ (khong|ko|k|kg|tranh|di ung|kieng|khong an|ko an|k an|khong thich|ko thich|so|ghet|bo) ' . preg_quote($phrase, '/') . ' /', $this->text);
+        $neg = 'khong|ko|k|kg|tranh|di ung|di ung voi|kieng|kieng an|khong an|ko an|k an|khong an duoc|ko an duoc|k an duoc|khong the an|khong thich|ko thich|khong dung|ko dung|so|ghet|bo|tru|ngoai tru|khong co|khong muon';
+
+        return (bool) preg_match('/ (' . $neg . ') (mon |thit |do |vi )?' . preg_quote($phrase, '/') . ' /', $this->text);
     }
 
     /** Món được nhắc tên: mọi chữ trong tên món đều có trong câu (không cần đúng thứ tự, không dấu) */
@@ -223,7 +256,9 @@ class Brain
     {
         $words = array_flip(explode(' ', trim($this->text)));
         $scored = $this->k->items()->map(function ($item) use ($words) {
-            $tokens = array_filter(explode(' ', $item['norm']));
+            $all = array_filter(explode(' ', $item['norm']));
+            // "Khoai Tây Chiên (Nhỏ)": phần trong ngoặc (cỡ, số miếng) không bắt buộc phải nhắc
+            $tokens = array_filter(explode(' ', ChatbotKeyword::normalize(preg_replace('/\(.*?\)/u', '', $item['name']))));
             if (!$tokens) {
                 return null;
             }
@@ -232,10 +267,11 @@ class Brain
                     return null;
                 }
             }
+            $extra = count(array_filter($all, fn ($t) => isset($words[$t]))) - count($tokens);
             // Tên chỉ toàn chữ chung ("Pizza", "Burger") là nói danh mục, không phải món
             $distinct = array_diff($tokens, self::STOPWORDS, ['burger', 'pizza', 'combo', 'sandwich', 'spaghetti', 'ga', 'nuoc']);
 
-            return $distinct ? $item + ['score' => count($tokens)] : null;
+            return $distinct ? $item + ['score' => count($tokens) * 10 + $extra] : null;
         })->filter();
 
         if ($scored->isEmpty()) {
@@ -476,6 +512,10 @@ class Brain
 
     private function factOrder(): array
     {
+        $cancel = "Bạn tự huỷ được đơn khi đơn còn \"Chờ xác nhận\" và chưa thanh toán: vào Tài khoản > Đơn hàng, mở đơn rồi bấm \"Huỷ đơn\" và chọn lý do. Đơn đã được chi nhánh xác nhận thì gọi hotline hoặc chi nhánh để được hỗ trợ.";
+        if ($this->hasAny(['huy don', 'huy dat', 'huy mon', 'muon huy'])) {
+            return [$cancel . ($this->k->user() ? '' : "\nBạn cần đăng nhập để xem và huỷ đơn của mình."), $this->path($this->k->user() ? 'orders' : 'login') ?? $this->path('login'), $this->k->user() ? 'Xem đơn hàng' : 'Đăng nhập', ['Kiểm tra đơn hàng của tôi', 'Liên hệ hỗ trợ']];
+        }
         if (!$this->k->user()) {
             return ['Bạn đăng nhập để mình xem được đơn hàng của bạn nhé. Mình chỉ xem đơn của chính tài khoản đang đăng nhập.', $this->path('login'), 'Đăng nhập', ['Cách đặt hàng như thế nào?']];
         }
@@ -520,8 +560,10 @@ class Brain
     private function factShipping(): array
     {
         $fees = $this->k->shippingFees();
+        $time = $this->hasAny(['bao lau', 'mat bao lau', 'may phut', 'bao gio', 'khi nao', 'nhanh khong', 'lau khong', 'thoi gian giao'])
+            ? "Thời gian giao thường khoảng 20 - 40 phút tuỳ khoảng cách; giao hỏa tốc khoảng 15 - 25 phút. Món mang đi thường sẵn sàng sau 10 - 20 phút.\n" : '';
 
-        return ["Phí giao hàng: tiêu chuẩn " . Knowledge::money($fees['standard']) . ', hỏa tốc ' . Knowledge::money($fees['express'])
+        return [$time . "Phí giao hàng: tiêu chuẩn " . Knowledge::money($fees['standard']) . ', hỏa tốc ' . Knowledge::money($fees['express'])
             . ".\nNhận tại quầy (mang đi) thì không mất phí. Thời gian giao tuỳ khoảng cách và lượng đơn ở chi nhánh; hỏa tốc được ưu tiên làm trước."
             . ($this->k->coupons()->contains(fn ($c) => in_array($c->scope, ['ship', 'express'], true)) ? "\nĐang có mã giảm phí giao, hỏi mình \"mã giảm giá\" để xem nhé." : ''),
             null, null, ['Có mã freeship không?', 'Thanh toán bằng gì?']];
@@ -548,6 +590,17 @@ class Brain
             return ['Hiện chưa có chi nhánh nào mở.', null, null, []];
         }
         $current = $this->k->branchId();
+        // "chi nhánh Bến Tre ở đâu" → chỉ chi nhánh được nhắc tên
+        $named = $branches->filter(function ($b) {
+            $place = trim(str_replace('zomzop', '', ChatbotKeyword::normalize($b->name)));
+            $base = trim(preg_replace('/ \d+$/', '', $place));
+
+            return $place !== '' && (str_contains($this->text, " {$place} ") || ($base !== '' && str_contains($this->text, " {$base} ")));
+        });
+        $all = $branches->count();
+        if ($named->isNotEmpty()) {
+            $branches = $named->values();
+        }
         $lines = $branches->map(function ($b) use ($current) {
             $hours = $b->open_time && $b->close_time ? ', mở ' . substr($b->open_time, 0, 5) . ' - ' . substr($b->close_time, 0, 5) : '';
             $phone = $b->phone ? ", ĐT {$b->phone}" : '';
@@ -555,13 +608,17 @@ class Brain
             return "- {$b->name}" . ($b->id === $current ? ' (đang chọn)' : '') . ": {$b->address}{$hours}{$phone}";
         })->implode("\n");
 
-        return ["ZomZop có {$branches->count()} chi nhánh:\n{$lines}", $this->path('branches.select'), 'Chọn chi nhánh', ['Phí giao hàng bao nhiêu?']];
+        $head = $named->isNotEmpty()
+            ? ($named->count() === 1 ? 'Thông tin chi nhánh:' : "Có {$named->count()} chi nhánh phù hợp:")
+            : "ZomZop có {$all} chi nhánh:";
+
+        return ["{$head}\n{$lines}", $this->path('branches.select'), 'Chọn chi nhánh', ['Phí giao hàng bao nhiêu?']];
     }
 
     private function factContact(): array
     {
         $parts = array_filter([
-            $this->k->hotline() ? 'hotline ' . $this->k->hotline() : null,
+            ($this->k->hotline() ?: '1900 1234') ? 'hotline ' . ($this->k->hotline() ?: '1900 1234') : null,
             $this->k->contactEmail() ? 'email ' . $this->k->contactEmail() : null,
         ]);
         $text = $parts ? 'Bạn liên hệ ZomZop qua ' . implode(' hoặc ', $parts) . '.' : 'Bạn gửi yêu cầu ở trang Hỗ trợ nhé.';
@@ -915,9 +972,406 @@ class Brain
 
     private function answerUnknown(): array
     {
+        $t = trim($this->text);
+        if ($t === '' || (!preg_match('/[aeiouy]/', $t) || (count(explode(' ', $t)) === 1 && strlen($t) >= 5 && !preg_match('/(a|e|i|o|u|y)[a-z]?$/', $t)))) {
+            return [
+                'reply'       => 'Hình như tin nhắn bị gõ nhầm rồi 😅 Bạn muốn mình gợi ý món, báo giá hay kiểm tra đơn hàng?',
+                'suggestions' => ['Món nào bán chạy?', 'Gợi ý món cho 2 người dưới 150k', 'Kiểm tra đơn hàng của tôi'],
+            ];
+        }
         return [
             'reply'       => "Mình chưa hiểu rõ ý bạn. Mình là trợ lý đặt món của ZomZop, có thể giúp bạn:\n- Gợi ý món theo khẩu vị, số người, ngân sách\n- Báo giá, mô tả, calo ước tính của món\n- Mã giảm giá, phí giao, cách thanh toán, chi nhánh\n- Kiểm tra đơn hàng của bạn\nBạn thử hỏi lại theo một trong các ý trên nhé.",
             'suggestions' => ['Gợi ý món cho 2 người dưới 150k', 'Món nào bán chạy?', 'Có mã giảm giá không?', 'Kiểm tra đơn hàng của tôi'],
+        ];
+    }
+
+    // ── Câu hỏi thường gặp, xã giao, ngoài phạm vi ──────────────
+
+    /** Món / đồ uống ZomZop không bán (để trả lời "có bán phở không") */
+    private const NOT_SOLD = [
+        'pho' => 'phở', 'bun' => 'bún', 'com' => 'cơm', 'chao' => 'cháo', 'xoi' => 'xôi', 'lau' => 'lẩu', 'banh mi thit' => 'bánh mì thịt',
+        'banh xeo' => 'bánh xèo', 'hu tieu' => 'hủ tiếu', 'mi tom' => 'mì tôm', 'sushi' => 'sushi', 'kimbap' => 'kimbap', 'tokbokki' => 'tokbokki',
+        'bia' => 'bia', 'ruou' => 'rượu', 'ca phe' => 'cà phê', 'cafe' => 'cà phê', 'tra sua' => 'trà sữa', 'tra dao' => 'trà đào',
+        'sinh to' => 'sinh tố', 'nuoc ep' => 'nước ép', 'kem' => 'kem', 'banh ngot' => 'bánh ngọt', 'che' => 'chè', 'hot dog' => 'hot dog', 'taco' => 'taco',
+    ];
+
+    private function answerFaq(): ?array
+    {
+        $t = trim($this->text);
+        $words = $t === '' ? [] : explode(' ', $t);
+        $short = count($words) <= 4;
+
+        // Đồng ý / xác nhận ngắn
+        if ($short && in_array($t, ['ok', 'oke', 'okay', 'okie', 'oki', 'uh', 'u', 'um', 'uhm', 'vang', 'da', 'da vang', 'duoc', 'dc', 'ok ban', 'ok shop', 'hihi', 'haha', 'hehe', 'ok nhe', 'roi', 'biet roi', 'hieu roi', 'ok roi', 'yes', 'ua'], true)) {
+            return ['ack', [
+                'reply'       => 'Dạ vâng! Bạn cần mình gợi ý món, báo giá hay xem mã giảm giá thì cứ nhắn nhé.',
+                'suggestions' => ['Món nào bán chạy?', 'Gợi ý món cho 2 người dưới 150k', 'Có mã giảm giá không?'],
+            ]];
+        }
+
+        // Tạm biệt
+        if ($this->hasAny(['tam biet', 'bye', 'bai bai', 'hen gap lai', 'goodbye', 'chao tam biet'])) {
+            return ['bye', [
+                'reply'       => 'Tạm biệt bạn! Cảm ơn bạn đã ghé ZomZop, chúc bạn một ngày vui và ngon miệng. Cần gì cứ quay lại nhắn mình nhé!',
+                'suggestions' => ['Món nào bán chạy?'],
+            ]];
+        }
+
+        // Giới thiệu bản thân / ZomZop
+        if ($this->hasAny(['ban la ai', 'ban ten gi', 'ten ban', 'ten la gi', 'may la ai', 'ban la gi', 'ban la nguoi', 'ban la robot', 'ban la bot', 'la ai vay', 'ai tao ra ban', 'ai lam ra ban', 'gioi thieu ban than'])) {
+            return ['identity', [
+                'reply'       => "Mình là Trợ lý ZomZop, trợ lý tự động của chuỗi đồ ăn nhanh ZomZop. Mình trả lời bằng dữ liệu thật của cửa hàng: thực đơn, giá theo chi nhánh, mã giảm giá, phí giao, chi nhánh và đơn hàng của bạn.\nBạn muốn mình gợi ý món gì không?",
+                'suggestions' => ['Gợi ý món cho 2 người dưới 150k', 'Món nào bán chạy?', 'ZomZop có mấy chi nhánh?'],
+            ]];
+        }
+        if ($this->hasAny(['zomzop la gi', 'zom zop la gi', 'gioi thieu ve zomzop', 've zomzop', 'gioi thieu cua hang', 'cua hang nay la gi', 'web nay la gi', 'trang nay la gi'])) {
+            $n = $this->k->items()->count();
+            $b = $this->k->branches()->count();
+
+            return ['about', [
+                'reply'       => "ZomZop là chuỗi đồ ăn nhanh với {$b} chi nhánh, phục vụ {$n} món: burger, pizza, mỳ Ý, sandwich, gà chiên, món phụ, đồ uống và combo. Bạn có thể đặt online để mang đi hoặc giao tận nơi, thanh toán khi nhận hàng, theo dõi đơn ngay trên web.",
+                'link_url'    => $this->path('about-us'),
+                'link_label'  => 'Về ZomZop',
+                'suggestions' => ['Xem thực đơn', 'Chi nhánh ở đâu?', 'Cách đặt hàng như thế nào?'],
+            ]];
+        }
+
+        // Khiếu nại về món / đơn
+        if ($this->hasAny(['giao sai', 'giao thieu', 'thieu mon', 'sai mon', 'bi nguoi', 'nguoi roi', 'bi do', 'bi hu', 'bi hong', 'khong ngon', 'do an do', 'mon loi', 'co toc', 'co di vat', 'phan nan', 'khieu nai', 'doi tra', 'hoan tien', 'tra lai tien', 'boi thuong', 'giao cham', 'giao tre', 'chua nhan duoc'])) {
+            return ['complaint', [
+                'reply'       => "Mình rất tiếc vì trải nghiệm chưa tốt của bạn. Bạn làm giúp mình như sau để được xử lý nhanh nhất:\n1. Chụp ảnh món/đơn và ghi lại mã đơn.\n2. Gửi phản hồi ở trang Hỗ trợ hoặc gọi hotline " . ($this->k->hotline() ?: '1900 1234') . ".\n3. Với món giao sai, thiếu, hỏng hay nguội, chi nhánh sẽ kiểm tra và làm lại món hoặc hoàn tiền theo chính sách.",
+                'link_url'    => $this->path('support'),
+                'link_label'  => 'Gửi hỗ trợ',
+                'suggestions' => ['Kiểm tra đơn hàng của tôi', 'Hotline là gì?'],
+            ]];
+        }
+
+        // Topping
+        if (!$this->is('that') && $this->mentionedItems()->isEmpty() && $this->hasAny(['topping', 'toping', 'them nhan', 'an kem them', 'them pho mai', 'them trung', 'them thit', 'mon them'])) {
+            $tops = $this->k->toppings();
+            $lines = $tops->take(10)->map(fn ($t) => "- {$t['name']}: +" . Knowledge::money($t['price']))->implode("\n");
+
+            return ['topping', [
+                'reply'       => $tops->isEmpty()
+                    ? 'Hiện các món chưa có topping thêm.'
+                    : "Nhiều món cho chọn thêm topping (bấm vào món để chọn). Một số topping:\n{$lines}\nTopping khác nhau theo món, giá topping cộng thẳng vào món.",
+                'suggestions' => ['Burger nào có topping?', 'Món nào bán chạy?'],
+            ]];
+        }
+
+        // Đánh giá
+        if ($this->hasAny(['danh gia', 'review', 'binh luan', 'nhan xet', 'cham sao', 'cho sao'])) {
+            $top = $this->k->items()->filter(fn ($i) => $i['rating'])->sortByDesc('rating')->take(3);
+
+            return ['review', [
+                'reply'       => "Có nhé! Sau khi nhận món, bạn vào Tài khoản > Đơn hàng, mở đơn đã hoàn thành và bấm \"Đánh giá\" để chấm sao và nhận xét. Điểm sao hiện ngay trên từng món.\nMón được đánh giá cao nhất:\n" . $top->map(fn ($i) => "- {$i['name']}: {$i['rating']} sao")->implode("\n"),
+                'items'       => $this->cards($top, 3),
+                'suggestions' => ['Món nào bán chạy?', 'Kiểm tra đơn hàng của tôi'],
+            ]];
+        }
+
+        // Tích điểm / thành viên
+        if ($this->hasAny(['tich diem', 'diem thuong', 'the thanh vien', 'thanh vien', 'membership', 'hang thanh vien', 'doi diem'])) {
+            return ['loyalty', [
+                'reply'       => 'ZomZop hiện chưa có chương trình tích điểm. Thay vào đó, khách có tài khoản sẽ được gửi mã giảm giá qua email và thông báo; bạn nhớ bật nhận ưu đãi trong Hồ sơ nhé.',
+                'suggestions' => ['Có mã giảm giá không?', 'Món nào đang giảm giá?'],
+            ]];
+        }
+
+        // Đặt bàn
+        if ($this->hasAny(['dat ban', 'giu ban', 'dat cho ngoi', 'book ban', 'dat truoc ban', 'an tai cho', 'an tai quan', 'ngoi an'])) {
+            return ['reservation', [
+                'reply'       => 'ZomZop chưa nhận đặt bàn trước. Bạn có thể đặt món online rồi đến quầy nhận (mang đi), hoặc đến trực tiếp chi nhánh để gọi món tại quầy. Nhóm đông bạn gọi trước cho chi nhánh để được chuẩn bị nhanh hơn.',
+                'suggestions' => ['Chi nhánh ở đâu?', 'Gợi ý cho nhóm 6 người'],
+            ]];
+        }
+
+        // Hoá đơn
+        if ($this->hasAny(['hoa don', 'xuat hoa don', 'vat', 'bill', 'bien lai'])) {
+            return ['invoice', [
+                'reply'       => 'Mỗi đơn đều có biên nhận ghi đủ món, giá và mã đơn trong trang chi tiết đơn hàng. Nếu cần hoá đơn VAT cho công ty, bạn liên hệ hotline ' . ($this->k->hotline() ?: '1900 1234') . ' kèm mã đơn và thông tin công ty nhé.',
+                'suggestions' => ['Kiểm tra đơn hàng của tôi'],
+            ]];
+        }
+
+        // Tuyển dụng
+        if ($this->hasAny(['tuyen dung', 'tuyen nhan vien', 'viec lam', 'xin viec', 'lam them', 'part time', 'parttime', 'tuyen nguoi', 'co tuyen'])) {
+            return ['jobs', [
+                'reply'       => 'Cảm ơn bạn đã quan tâm! ZomZop thường tuyển nhân viên bán hàng và bếp tại các chi nhánh. Bạn liên hệ hotline ' . ($this->k->hotline() ?: '1900 1234') . ' hoặc ghé trực tiếp chi nhánh gần nhất để hỏi vị trí đang tuyển nhé.',
+                'suggestions' => ['Chi nhánh ở đâu?'],
+            ]];
+        }
+
+        // Quên mật khẩu
+        if ($this->hasAny(['quen mat khau', 'lay lai mat khau', 'reset mat khau', 'khong nho mat khau', 'mat mat khau', 'doi mat khau'])) {
+            $reply = $this->hasAny(['doi mat khau']) && !$this->hasAny(['quen'])
+                ? 'Bạn đổi mật khẩu trong Tài khoản > Hồ sơ, mục "Đổi mật khẩu": nhập mật khẩu cũ rồi mật khẩu mới.'
+                : 'Nếu bạn đăng ký bằng Google/Facebook thì cứ bấm nút Google/Facebook ở trang đăng nhập, không cần mật khẩu. Nếu quên mật khẩu tài khoản email, bạn liên hệ hotline ' . ($this->k->hotline() ?: '1900 1234') . ' để được cấp lại; sau khi vào được, hãy đổi mật khẩu mới trong Hồ sơ.';
+
+            return ['password', [
+                'reply'       => $reply,
+                'link_url'    => $this->path('login'),
+                'link_label'  => 'Trang đăng nhập',
+                'suggestions' => ['Đăng ký tài khoản thế nào?'],
+            ]];
+        }
+
+        // Đăng ký tài khoản
+        if ($this->hasAny(['dang ky', 'tao tai khoan', 'lap tai khoan', 'mo tai khoan'])) {
+            return ['register', [
+                'reply'       => "Đăng ký rất nhanh:\n- Cách 1: bấm \"Đăng nhập bằng Google\" (hoặc Facebook) là có tài khoản ngay.\n- Cách 2: vào trang Đăng ký, nhập tên, email, mật khẩu, rồi bấm link xác thực trong email.\nCó tài khoản bạn sẽ lưu được địa chỉ, theo dõi đơn, đặt lại đơn cũ và nhận mã giảm giá.",
+                'link_url'    => $this->path('register'),
+                'link_label'  => 'Đăng ký',
+                'suggestions' => ['Cách đặt hàng như thế nào?'],
+            ]];
+        }
+
+        // Món không có trong thực đơn ("có bán phở không")
+        if (!$this->mentionedItems()->count()) {
+            foreach (self::NOT_SOLD as $w => $label) {
+                if (str_contains($this->text, " {$w} ") && $this->hasAny(['co ', 'ban ', 'khong', 'ko', 'k ', 'muon', 'an ', 'uong', 'goi'])) {
+                    $isDrink = in_array($w, ['bia', 'ruou', 'ca phe', 'cafe', 'tra sua', 'tra dao', 'sinh to', 'nuoc ep'], true);
+                    $alt = $this->k->items()->filter(fn ($i) => $isDrink ? $i['category_slug'] === 'do-uong' : $i['category_slug'] !== 'do-uong')
+                        ->sortByDesc(fn ($i) => $this->score($i))->take(3);
+
+                    return ['not_sold', [
+                        'reply'       => "ZomZop chưa bán {$label} bạn ơi. " . ($isDrink ? 'Đồ uống hiện có:' : 'Bạn thử mấy món được yêu thích này nhé:') . "\n" . $alt->map(fn ($i) => $this->line($i))->implode("\n"),
+                        'items'       => $this->cards($alt, 3),
+                        'suggestions' => ['Xem thực đơn', 'Món nào bán chạy?'],
+                    ]];
+                }
+            }
+        }
+
+        // Trò chuyện xã giao
+        $chat = [
+            [['ban khoe khong', 'khoe khong', 'ban on khong', 'ban the nao', 'dao nay sao'], 'Mình khoẻ re, lúc nào cũng sẵn sàng phục vụ bạn! Hôm nay bạn muốn ăn gì nè? 😄'],
+            [['thong minh khong', 'ban gioi khong', 'ban co biet', 'ban biet lam gi', 'ban lam duoc gi', 'giup duoc gi'], "Mình không biết mọi thứ đâu, nhưng chuyện ăn uống ở ZomZop thì mình rành lắm: gợi ý món theo số người và ngân sách, báo giá, calo, mã giảm giá, phí giao, chi nhánh và đơn hàng của bạn."],
+            [['yeu toi', 'thich toi', 'lam nguoi yeu', 'co nguoi yeu', 'yeu ban'], 'Mình là trợ lý ảo nên chỉ "yêu" mỗi việc giúp bạn ăn ngon thôi 😆 Để mình gợi ý món cho bạn nhé!'],
+            [['dang lam gi', 'ban o dau', 'ban bao nhieu tuoi', 'tuoi'], 'Mình là trợ lý ảo của ZomZop, lúc nào cũng trực trên web để giúp bạn chọn món. Bạn đang đói không?'],
+            [['an com chua', 'an chua', 'doi chua', 'doi bung'], 'Mình không ăn được, nhưng nhìn thực đơn là thấy đói giùm bạn rồi! Bạn muốn ăn no hay ăn nhẹ để mình gợi ý?'],
+        ];
+        foreach ($chat as [$phrases, $reply]) {
+            if ($this->hasAny($phrases)) {
+                return ['smalltalk', ['reply' => $reply, 'suggestions' => ['Món nào bán chạy?', 'Gợi ý món cho 2 người dưới 150k', 'Có mã giảm giá không?']]];
+            }
+        }
+        if ($short && in_array($t, ['e', 'ei', 'oi', 'shop', 'ad', 'admin', 'ban oi', 'shop oi', 'ad oi', 'co ai khong', 'co ai ko'], true)) {
+            return ['greet', $this->answerGreet()];
+        }
+
+        // Phép tính đơn giản: "1+1 bằng mấy"
+        if (preg_match('/^\s*([\d\s\.\+\-\*x\/\(\)]+?)\s*(=|bang|la)?\s*(may|bao nhieu|\?)?\s*$/u', str_replace(['bằng', 'mấy'], ['bang', 'may'], mb_strtolower(trim(preg_replace('/(?<=\d)[.,](?=\d{3})/u', '', $this->rawMessage)))), $m)
+            && preg_match('/\d\s*[\+\-\*x\/]\s*\d/', $m[1])) {
+            $expr = str_replace('x', '*', $m[1]);
+            $val = $this->calc($expr);
+            if ($val !== null) {
+                $out = rtrim(rtrim(number_format($val, 2, ',', '.'), '0'), ',');
+
+                return ['math', [
+                    'reply'       => trim($m[1]) . " = {$out} nhé! Còn tính tiền bữa ăn thì để mình lo, bạn cho mình số người và ngân sách là được.",
+                    'suggestions' => ['Gợi ý món cho 2 người dưới 150k'],
+                ]];
+            }
+        }
+
+        // Chuyện cười
+        if ($this->hasAny(['chuyen cuoi', 'ke chuyen', 'cuoi di', 'noi dua', 'joke', 'vui ve di', 'buon qua', 'chan qua'])) {
+            $jokes = [
+                'Vì sao chiếc burger luôn tự tin? Vì nó lúc nào cũng có "nhân" cách! 🍔',
+                'Pizza hỏi gà rán: "Sao bạn giòn thế?" Gà đáp: "Tại mình chăm tập... chiên!" 🍗',
+                'Khoai tây chiên chẳng bao giờ cô đơn, vì lúc nào cũng có sốt đi kèm! 🍟',
+            ];
+
+            return ['joke', [
+                'reply'       => $jokes[array_rand($jokes)] . "\nĐói bụng rồi thì để mình gợi ý món nhé!",
+                'suggestions' => ['Món nào bán chạy?', 'Gợi ý món cay'],
+            ]];
+        }
+
+        // Ngoài phạm vi (thời tiết, tin tức, học tập...)
+        if ($this->hasAny(['thoi tiet', 'troi mua', 'nhiet do', 'tin tuc', 'bong da', 'chinh tri', 'chung khoan', 'gia vang', 'bai tap', 'lap trinh', 'viet code', 'dich giup', 'tieng anh', 'lam toan', 'ngay may', 'hom nay thu', 'may gio roi'])) {
+            return ['offtopic', [
+                'reply'       => 'Câu này nằm ngoài phạm vi của mình rồi 😅 Mình là trợ lý đặt món của ZomZop nên chỉ giỏi chuyện ăn uống: gợi ý món, báo giá, mã giảm giá, giao hàng và đơn hàng. Bạn hỏi mình mấy chuyện đó nhé!',
+                'suggestions' => ['Món nào bán chạy?', 'Gợi ý món cho 2 người dưới 150k', 'Có mã giảm giá không?'],
+            ]];
+        }
+
+        return null;
+    }
+
+    /** Tính biểu thức số học đơn giản (chỉ số và + - * / ngoặc) */
+    private function calc(string $expr): ?float
+    {
+        $expr = preg_replace('/\s+/', '', $expr);
+        if (!preg_match('/^[\d\.\+\-\*\/\(\)]+$/', $expr) || strlen($expr) > 40) {
+            return null;
+        }
+        $pos = 0;
+        $parse = null;
+        $num = function () use (&$expr, &$pos, &$parse) {
+            if (($expr[$pos] ?? '') === '(') {
+                $pos++;
+                $v = $parse();
+                $pos++;
+
+                return $v;
+            }
+            preg_match('/^\d+(\.\d+)?/', substr($expr, $pos), $m);
+            if (!$m) {
+                throw new \RuntimeException('bad');
+            }
+            $pos += strlen($m[0]);
+
+            return (float) $m[0];
+        };
+        $term = function () use (&$expr, &$pos, $num) {
+            $v = $num();
+            while (in_array($expr[$pos] ?? '', ['*', '/'], true)) {
+                $op = $expr[$pos++];
+                $r = $num();
+                if ($op === '/' && $r == 0) {
+                    throw new \RuntimeException('div0');
+                }
+                $v = $op === '*' ? $v * $r : $v / $r;
+            }
+
+            return $v;
+        };
+        $parse = function () use (&$expr, &$pos, $term) {
+            $v = $term();
+            while (in_array($expr[$pos] ?? '', ['+', '-'], true)) {
+                $op = $expr[$pos++];
+                $r = $term();
+                $v = $op === '+' ? $v + $r : $v - $r;
+            }
+
+            return $v;
+        };
+        try {
+            $v = $parse();
+
+            return $pos === strlen($expr) ? $v : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** Các chữ "có nghĩa" còn lại sau khi bỏ từ chung (để biết người dùng có nhắc tên gì không) */
+    private function contentWords(): array
+    {
+        return array_values(array_diff(array_filter(explode(' ', trim($this->text))), self::STOPWORDS, ['vay', 'the', 'a', 'nhi', 'z', 'v']));
+    }
+
+    /** 'min' | 'max' | null */
+    private function extremeWanted(): ?string
+    {
+        if ($this->hasAny(['re nhat', 'gia thap nhat', 'gia re nhat', 'it tien nhat', 'mon re nhat'])) {
+            return 'min';
+        }
+        if ($this->hasAny(['dat nhat', 'mac nhat', 'gia cao nhat', 'dat tien nhat', 'mon dat nhat', 'xin nhat'])) {
+            return 'max';
+        }
+
+        return null;
+    }
+
+    private function answerExtreme(string $dir, ?string $category): array
+    {
+        $pool = $this->k->items()->when($category, fn ($c) => $c->where('category_slug', $category));
+        $sorted = ($dir === 'min' ? $pool->sortBy('price') : $pool->sortByDesc('price'))->values()->take(3);
+        $catName = $category ? ($this->k->categories()->firstWhere('slug', $category)['name'] ?? '') : '';
+        $label = ($dir === 'min' ? 'rẻ nhất' : 'đắt nhất') . ($catName ? " trong nhóm {$catName}" : '');
+
+        return [
+            'reply'       => "Món {$label}:\n" . $sorted->map(fn ($i) => $this->line($i))->implode("\n") . "\n" . $this->branchNote(),
+            'items'       => $this->cards($sorted, 3),
+            'suggestions' => [$dir === 'min' ? 'Món đắt nhất là gì?' : 'Món rẻ nhất là gì?', 'Gợi ý món cho 2 người dưới 150k'],
+        ];
+    }
+
+    /** Hỏi một đặc điểm: cay / chay / topping / thời gian / phô mai / thành phần */
+    private function attributeAsked(): ?string
+    {
+        if (!preg_match('/ (khong|ko|k|chua|ha|hong|hok|ko vay|khong vay|hem) $/', $this->text) && !$this->hasAny(['co phai', 'phai khong', 'the nao', 'ra sao', 'gom nhung gi', 'gom gi', 'lam tu', 'co gi trong'])) {
+            return null;
+        }
+        foreach ([
+            'spicy'   => ['co cay', 'cay khong', 'cay ko', 'cay k', 'an cay', 'bi cay', 'cay lam'],
+            'veg'     => ['an chay', 'mon chay', 'co chay', 'nguoi an chay'],
+            'topping' => ['topping', 'them topping', 'chon them'],
+            'time'    => ['bao lau', 'may phut', 'lau khong', 'nhanh khong', 'cho lau'],
+            'cheese'  => ['pho mai', 'cheese'],
+            'big'     => ['no khong', 'nhieu khong', 'du no', 'an no', 'phan lon'],
+            'what'    => ['gom nhung gi', 'gom gi', 'lam tu', 'co gi trong', 'nhan gi', 'the nao', 'ra sao', 'co ngon'],
+        ] as $key => $phrases) {
+            if ($this->hasAny($phrases)) {
+                return $key;
+            }
+        }
+
+        return null;
+    }
+
+    private function answerAttribute(Collection $items, string $attr): array
+    {
+        if (in_array($attr, ['spicy', 'veg', 'cheese', 'topping'], true) && $items->where('category_slug', '!=', 'do-uong')->isNotEmpty()) {
+            $items = $items->where('category_slug', '!=', 'do-uong');
+        }
+        $items = $items->take(3)->values();
+        $lines = $items->map(function ($i) use ($attr) {
+            $hay = ' ' . $i['norm'] . ' ' . implode(' ', $i['tags']) . ' ' . ChatbotKeyword::normalize($i['description']) . ' ';
+
+            return match ($attr) {
+                'spicy'   => $this->matchesPref($i, 'cay') ? "{$i['name']} có vị cay 🌶️." : "{$i['name']} không cay, ăn được cho cả người không ăn cay.",
+                'veg'     => $this->matchesPref($i, 'chay') ? "{$i['name']} là món chay." : "{$i['name']} không phải món chay (có thịt/hải sản).",
+                'topping' => $i['has_toppings'] ? "{$i['name']} có cho chọn thêm topping khi bấm vào món." : "{$i['name']} không có topping thêm.",
+                'time'    => $i['prep_time'] ? "{$i['name']} chuẩn bị khoảng {$i['prep_time']} phút." : "{$i['name']} thường xong trong 10 - 15 phút.",
+                'cheese'  => str_contains($hay, ' pho mai ') || str_contains($hay, ' cheese ') ? "{$i['name']} có phô mai." : "{$i['name']} không có phô mai (bạn có thể thêm topping phô mai nếu món có topping).",
+                'big'     => (str_contains($hay, ' phan lon ') || in_array($i['category_slug'], ['combo', 'pizza'], true)) ? "{$i['name']} là phần lớn, ăn no hoặc chia sẻ được." : "{$i['name']} là phần vừa cho 1 người; muốn no hơn bạn thêm món phụ nhé.",
+                default   => "{$i['name']}: " . ($i['description'] ?: 'món ' . mb_strtolower($i['category'])) . ($i['rating'] ? " (đánh giá {$i['rating']}/5)" : ''),
+            };
+        })->implode("\n");
+
+        return [
+            'reply'       => $lines,
+            'items'       => $this->cards($items, 3),
+            'suggestions' => array_values(array_filter([
+                $attr === 'spicy' ? 'Gợi ý món cay' : null,
+                $attr === 'veg' ? 'Có món chay không?' : null,
+                "{$items[0]['name']} giá bao nhiêu?",
+                'Món nào bán chạy?',
+            ])),
+        ];
+    }
+
+    private function answerOthers(): array
+    {
+        $prev = $this->itemsFromLastAnswer()->pluck('id')->all();
+        $last = collect($this->history)->reverse()->first(fn ($m) => ($m['role'] ?? '') === 'bot' && !empty($m['items']));
+        $seen = $last ? collect($last['items'])->pluck('id')->all() : $prev;
+        $cat = $this->mentionedCategory();
+        $list = $this->k->items()->whereNotIn('id', $seen)
+            ->when($cat, fn ($c) => $c->where('category_slug', $cat))
+            ->sortByDesc(fn ($i) => $this->score($i))->take(4)->values();
+
+        return [
+            'reply'       => $list->isEmpty() ? 'Mình đã giới thiệu hết các món phù hợp rồi. Bạn xem toàn bộ thực đơn nhé!' : "Còn mấy món này cũng đáng thử:\n" . $list->map(fn ($i) => $this->line($i))->implode("\n") . "\n" . $this->branchNote(),
+            'items'       => $this->cards($list),
+            'link_url'    => $list->isEmpty() ? $this->path('menu.all') : null,
+            'link_label'  => $list->isEmpty() ? 'Xem thực đơn' : null,
+            'suggestions' => ['Còn món khác không?', 'Món rẻ nhất là gì?', 'Gợi ý món cay'],
+        ];
+    }
+
+    private function answerNew(): array
+    {
+        $list = $this->k->items()->sortByDesc(fn ($i) => ($i['featured'] ? 10 : 0) + $i['id'] / 1000)->take(4)->values();
+
+        return [
+            'reply'       => "Các món nổi bật ZomZop đang giới thiệu:\n" . $list->map(fn ($i) => $this->line($i))->implode("\n") . "\n" . $this->branchNote(),
+            'items'       => $this->cards($list),
+            'suggestions' => ['Món nào bán chạy?', 'Còn món khác không?'],
         ];
     }
 

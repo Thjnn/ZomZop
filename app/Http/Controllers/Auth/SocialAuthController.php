@@ -107,7 +107,7 @@ class SocialAuthController extends AuthController
             // Tài khoản chưa xác thực email thì gỡ liên kết mạng xã hội khác (có thể do người khác gắn vào trước)
             // và đánh dấu đã xác thực, vì Google/Facebook vừa xác nhận chủ email.
             $fill = [$column => $social->getId()];
-            if (!$user->email_verified_at) {
+            if (!$user->email_verified_at && $user->role === 'customer') {
                 // Tài khoản chưa xác thực có thể do người khác đăng ký trước bằng email này:
                 // đổi mật khẩu ngẫu nhiên, gỡ "ghi nhớ đăng nhập" và đăng xuất mọi phiên của tài khoản đó
                 $fill += [
@@ -211,9 +211,8 @@ class SocialAuthController extends AuthController
 
     private function rejectReason(?User $user): ?string
     {
-        if ($user && $user->role !== 'customer') {
-            return 'Tài khoản nhân viên/quản lý vui lòng đăng nhập bằng mật khẩu.';
-        }
+        // Mọi vai trò (khách, nhân viên, quản lý, admin) đều được đăng nhập bằng Google/Facebook
+        // khi email đã được Google/Facebook xác nhận; đăng nhập xong sẽ vào đúng trang theo vai trò
         if ($user && !$user->is_active) {
             return 'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ hỗ trợ.';
         }
