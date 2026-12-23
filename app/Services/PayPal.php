@@ -98,7 +98,9 @@ class PayPal
     }
 
     /**
-     * Thu tiền order PayPal đã được khách duyệt. Trả ['paid' => bool, 'message' => string] (+ 'pending' => true khi PayPal còn đang xử lý).
+     * Thu tiền order PayPal đã được khách duyệt. Trả ['paid' => bool, 'message' => string]
+     * + 'pending' => true khi PayPal còn đang xử lý; + 'retry' => true chỉ khi PayPal xác nhận chưa thu đồng nào
+     * (chưa duyệt, hết hạn, bị từ chối) → mới được tạo giao dịch mới.
      * Chỉ đánh dấu đã trả khi PayPal báo COMPLETED và số tiền/loại tiền khớp đơn.
      */
     public static function capture(Order $order): array
@@ -148,9 +150,16 @@ class PayPal
         // Chỉ báo thất bại khi PayPal từ chối rõ ràng; lỗi khác giữ đơn để khách thử lại
         $declined = in_array($capStatus, ['DECLINED', 'FAILED'], true)
             || array_intersect($issues, ['INSTRUMENT_DECLINED', 'TRANSACTION_REFUSED', 'PAYEE_ACCOUNT_RESTRICTED']);
+        if ($declined) {
+            return ['paid' => false, 'retry' => true, 'message' => 'PayPal từ chối giao dịch. Bạn chưa bị trừ tiền, hãy thử lại hoặc chọn cách khác.'];
+        }
 
-        return $declined
-            ? ['paid' => false, 'message' => 'PayPal từ chối giao dịch. Bạn chưa bị trừ tiền, hãy thử lại hoặc chọn cách khác.']
-            : ['paid' => false, 'message' => 'Chưa xác nhận được thanh toán PayPal, vui lòng thử lại sau.'];
+        // Khách chưa duyệt / giao dịch hết hạn: PayPal xác nhận chưa thu tiền → được tạo giao dịch mới
+        if (array_intersect($issues, ['ORDER_NOT_APPROVED', 'ORDER_EXPIRED', 'INVALID_RESOURCE_ID']) || $response->status() === 404) {
+            return ['paid' => false, 'retry' => true, 'message' => 'Bạn chưa hoàn tất thanh toán PayPal.'];
+        }
+
+        // Lỗi mạng, số tiền lệch, trạng thái lạ...: không chắc đã thu hay chưa → không tạo giao dịch mới (tránh trừ 2 lần)
+        return ['paid' => false, 'message' => 'Chưa xác nhận được thanh toán PayPal, vui lòng thử lại sau.'];
     }
 }

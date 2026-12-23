@@ -52,13 +52,16 @@ class PayPalController extends Controller
             return redirect()->route('order.success', $order->order_code)->with('error', 'Đơn hàng đã huỷ, không thể thanh toán.');
         }
 
-        // Đã có giao dịch cũ (khách duyệt nhưng chưa quay về, hoặc PayPal đang xử lý) → chốt giao dịch đó trước,
-        // không tạo giao dịch mới để tránh trừ tiền 2 lần
-        if ($order->payment_ref) {
+        // Đã có giao dịch cũ (khách duyệt nhưng chưa quay về, PayPal đang xử lý, lỗi mạng...) → chốt giao dịch đó trước.
+        // Chỉ tạo giao dịch mới khi PayPal xác nhận giao dịch cũ chưa thu đồng nào (fail closed: tránh trừ tiền 2 lần)
+        $oldRef = $order->payment_ref;
+        if ($oldRef) {
             $previous = $this->captureLocked($order);
-            if ($previous && ($previous['paid'] || !empty($previous['pending']))) {
+            if ($previous === null || empty($previous['retry'])) {
+                $paid = $previous['paid'] ?? $order->fresh()->isPaid();
+
                 return redirect()->route('order.success', $order->order_code)
-                    ->with($previous['paid'] ? 'success' : 'error', $previous['message']);
+                    ->with($paid ? 'success' : 'error', $previous['message'] ?? 'Trạng thái đơn vừa thay đổi, vui lòng xem lại.');
             }
         }
 
@@ -66,7 +69,23 @@ class PayPalController extends Controller
         if (! $result['ok']) {
             return redirect()->route('order.success', $order->order_code)->with('error', $result['message']);
         }
-        $order->update(['payment_ref' => $result['id']]);
+
+        // Ghi mã giao dịch mới khi đơn vẫn y như lúc kiểm tra (chưa trả, chưa huỷ, chưa có ai tạo giao dịch khác)
+        $saved = DB::transaction(function () use ($order, $oldRef, $result) {
+            $fresh = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($fresh->isPaid() || $fresh->isCancelled() || $fresh->payment_ref !== $oldRef) {
+                return false;
+            }
+            if ($oldRef) {
+                Log::info('Thay giao dịch PayPal chưa thu tiền', ['order' => $fresh->order_code, 'old' => $oldRef, 'new' => $result['id']]);
+            }
+            $fresh->update(['payment_ref' => $result['id']]);
+
+            return true;
+        });
+        if (! $saved) {
+            return redirect()->route('order.success', $order->order_code)->with('error', 'Trạng thái đơn vừa thay đổi, vui lòng xem lại.');
+        }
 
         return redirect()->away($result['approve_url']);
     }

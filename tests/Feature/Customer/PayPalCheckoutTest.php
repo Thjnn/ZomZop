@@ -211,4 +211,30 @@ class PayPalCheckoutTest extends TestCase
         $this->assertFalse($order->fresh()->isPaid());
         Http::assertNotSent(fn ($request) => str_contains($request->url(), '/capture'));
     }
+
+    public function test_start_replaces_transaction_only_when_paypal_confirms_not_approved(): void
+    {
+        $this->fakePayPal(['name' => 'UNPROCESSABLE_ENTITY', 'details' => [['issue' => 'ORDER_NOT_APPROVED']]]);
+        $order = $this->paypalOrder();
+
+        $this->actingAs($order->user)->get(route('paypal.start', $order->order_code))
+            ->assertRedirect('https://www.sandbox.paypal.com/checkoutnow?token=PP-ORDER-NEW');
+        $this->assertSame('PP-ORDER-NEW', $order->fresh()->payment_ref);
+    }
+
+    public function test_start_fails_closed_on_unknown_capture_result(): void
+    {
+        // Lỗi máy chủ PayPal / số tiền lệch: không biết đã thu chưa → không tạo giao dịch mới
+        foreach ([['name' => 'INTERNAL_SERVER_ERROR'], ['status' => 'COMPLETED', 'purchase_units' => [['payments' => ['captures' => [['id' => 'C', 'status' => 'COMPLETED', 'amount' => ['currency_code' => 'USD', 'value' => '1.00']]]]]]]] as $body) {
+            Http::swap(new \Illuminate\Http\Client\Factory());
+            $this->fakePayPal($body);
+            $order = $this->paypalOrder();
+
+            $this->actingAs($order->user)->get(route('paypal.start', $order->order_code))
+                ->assertRedirect(route('order.success', $order->order_code))->assertSessionHas('error');
+            $this->assertSame('PP-ORDER-1', $order->fresh()->payment_ref);
+            $this->assertFalse($order->fresh()->isPaid());
+            Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/v2/checkout/orders'));
+        }
+    }
 }
