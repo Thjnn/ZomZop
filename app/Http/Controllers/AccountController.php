@@ -62,7 +62,8 @@ class AccountController extends Controller
         // Đổi email → phải xác thực lại email mới (mới đặt hàng được)
         $emailChanged = strcasecmp($data['email'], $user->email) !== 0;
         if ($emailChanged) {
-            $data['email_verified_at'] = null;
+            // Gỡ cả liên kết Google/Facebook: không để mạng xã hội cũ bám theo email mới chưa xác thực
+            $data += ['email_verified_at' => null, 'google_id' => null, 'facebook_id' => null];
         }
         $user->forceFill($data)->save();
 

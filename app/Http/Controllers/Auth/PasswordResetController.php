@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
@@ -27,18 +28,13 @@ class PasswordResetController extends Controller
         ]);
 
         try {
-            $status = Password::sendResetLink($request->only('email'));
+            Password::sendResetLink($request->only('email'));
         } catch (Throwable $e) {
             Log::warning('Không gửi được thư đặt lại mật khẩu', ['error' => $e->getMessage()]);
-
-            return back()->withInput()->withErrors(['email' => 'Chưa gửi được thư lúc này, bạn thử lại sau ít phút nhé.']);
         }
 
-        if ($status === Password::RESET_THROTTLED) {
-            return back()->withInput()->withErrors(['email' => 'Bạn vừa yêu cầu rồi, vui lòng đợi 1 phút rồi thử lại.']);
-        }
-
-        // Email có tài khoản hay không đều báo giống nhau, để không ai dò được email nào đã đăng ký
+        // Có tài khoản hay không, gửi quá nhanh hay lỗi thư đều báo y hệt, để không ai dò được email nào đã đăng ký.
+        // Chống spam đã có throttle trên route (5 lần/phút) + mỗi email 1 thư/phút (config/auth.php)
         return back()->with('success', 'Nếu email này có tài khoản ZomZop, thư hướng dẫn đặt lại mật khẩu đã được gửi. Bạn kiểm tra hộp thư (cả mục Spam) nhé.');
     }
 
@@ -64,11 +60,16 @@ class PasswordResetController extends Controller
                 'password'       => Hash::make($password),
                 'remember_token' => Str::random(60), // đăng xuất "ghi nhớ đăng nhập" ở các máy khác
             ]);
-            // Bấm được link trong thư = chủ email → coi như đã xác thực
+            // Bấm được link trong thư = chủ email → coi như đã xác thực. Tài khoản chưa xác thực có thể do người khác
+            // tạo/gắn Google-Facebook của họ trước → gỡ liên kết mạng xã hội (giống SocialAuthController)
             if (!$user->hasVerifiedEmail()) {
-                $user->email_verified_at = now();
+                $user->forceFill(['email_verified_at' => now(), 'google_id' => null, 'facebook_id' => null]);
             }
             $user->save();
+            // Đăng xuất mọi phiên đang mở của tài khoản (kẻ đang giữ phiên không dùng tiếp được)
+            if (config('session.driver') === 'database') {
+                DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+            }
             event(new PasswordReset($user));
         });
 

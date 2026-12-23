@@ -85,4 +85,39 @@ class PasswordResetTest extends TestCase
         ])->assertSessionHasErrors('email');
         $this->assertFalse(Hash::check('matkhaumoi', $user->fresh()->password));
     }
+
+    public function test_reset_of_unverified_account_unlinks_social_and_kills_sessions(): void
+    {
+        config(['session.driver' => 'database']);
+        $user = $this->makeUser('customer');
+        $user->forceFill(['email_verified_at' => null, 'google_id' => 'g-attacker', 'facebook_id' => 'f-attacker'])->save();
+        \DB::table('sessions')->insert(['id' => 'phien-cu', 'user_id' => $user->id, 'payload' => '', 'last_activity' => time()]);
+
+        $token = \Illuminate\Support\Facades\Password::createToken($user);
+        $this->post('/dat-lai-mat-khau', [
+            'token' => $token, 'email' => $user->email, 'password' => 'matkhaumoi', 'password_confirmation' => 'matkhaumoi',
+        ])->assertRedirect(route('login'));
+
+        $user->refresh();
+        $this->assertNull($user->google_id);
+        $this->assertNull($user->facebook_id);
+        $this->assertDatabaseMissing('sessions', ['id' => 'phien-cu']);
+    }
+
+    public function test_throttled_request_looks_the_same_as_normal(): void
+    {
+        $user = $this->makeUser('customer');
+        $this->post('/quen-mat-khau', ['email' => $user->email])->assertSessionHas('success');
+        $this->post('/quen-mat-khau', ['email' => $user->email])->assertSessionHas('success')->assertSessionHasNoErrors();
+    }
+
+    public function test_changing_email_in_profile_unlinks_social(): void
+    {
+        $user = $this->makeUser('customer');
+        $user->forceFill(['google_id' => 'g-1'])->save();
+
+        $this->actingAs($user)->put('/profile', ['name' => $user->name, 'email' => 'moi@gmail.com']);
+
+        $this->assertNull($user->fresh()->google_id);
+    }
 }
