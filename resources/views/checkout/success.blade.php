@@ -47,6 +47,7 @@
     </div>
 
     @include('checkout.bank-transfer')
+@include('checkout.online-payment')
 
     <div class="bg-blue-50 rounded-2xl p-4 text-sm text-blue-700 text-left flex items-start gap-3">
         <span class="text-lg mt-0.5">📌</span>

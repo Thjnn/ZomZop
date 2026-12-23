@@ -30,10 +30,10 @@ class ChatbotKeywordAdminTest extends TestCase
     {
         $admin = $this->makeUser('admin');
 
-        $this->actingAs($admin)->get('/admin/chatbot-keywords')->assertOk()->assertSee('Chatbot');
+        $this->actingAs($admin)->get('/admin/tu-khoa-tro-ly')->assertOk()->assertSee('Chatbot');
 
         $this->actingAs($admin)
-            ->post('/admin/chatbot-keywords', $this->validData())
+            ->post('/admin/tu-khoa-tro-ly', $this->validData())
             ->assertRedirect(route('admin.chatbot-keywords.index'));
 
         $row = ChatbotKeyword::sole();
@@ -48,7 +48,7 @@ class ChatbotKeywordAdminTest extends TestCase
 
         foreach (['https://evil.com', '//evil.com', '/\evil.com', 'javascript:alert(1)'] as $link) {
             $this->actingAs($admin)
-                ->post('/admin/chatbot-keywords', $this->validData(['link_url' => $link]))
+                ->post('/admin/tu-khoa-tro-ly', $this->validData(['link_url' => $link]))
                 ->assertSessionHasErrors('link_url');
         }
 
@@ -60,11 +60,11 @@ class ChatbotKeywordAdminTest extends TestCase
         $admin = $this->makeUser('admin');
 
         $this->actingAs($admin)
-            ->post('/admin/chatbot-keywords', $this->validData(['link_label' => '']))
+            ->post('/admin/tu-khoa-tro-ly', $this->validData(['link_label' => '']))
             ->assertSessionHasErrors('link_label');
 
         $this->actingAs($admin)
-            ->post('/admin/chatbot-keywords', $this->validData(['link_url' => '', 'link_label' => '']))
+            ->post('/admin/tu-khoa-tro-ly', $this->validData(['link_url' => '', 'link_label' => '']))
             ->assertSessionHasNoErrors();
 
         $this->assertNull(ChatbotKeyword::sole()->link_url);
@@ -75,14 +75,14 @@ class ChatbotKeywordAdminTest extends TestCase
         $admin = $this->makeUser('admin');
         $row = ChatbotKeyword::create(['keywords' => 'menu', 'reply' => 'Cũ']);
 
-        $this->actingAs($admin)->put("/admin/chatbot-keywords/{$row->id}", $this->validData(['reply' => 'Mới']))
+        $this->actingAs($admin)->put("/admin/tu-khoa-tro-ly/{$row->id}", $this->validData(['reply' => 'Mới']))
             ->assertRedirect(route('admin.chatbot-keywords.index'));
         $this->assertSame('Mới', $row->fresh()->reply);
 
-        $this->actingAs($admin)->patch("/admin/chatbot-keywords/{$row->id}/toggle")->assertRedirect();
+        $this->actingAs($admin)->patch("/admin/tu-khoa-tro-ly/{$row->id}/toggle")->assertRedirect();
         $this->assertFalse($row->fresh()->is_active);
 
-        $this->actingAs($admin)->delete("/admin/chatbot-keywords/{$row->id}")->assertRedirect();
+        $this->actingAs($admin)->delete("/admin/tu-khoa-tro-ly/{$row->id}")->assertRedirect();
         $this->assertDatabaseCount('chatbot_keywords', 0);
 
         $this->assertSame(
@@ -95,7 +95,7 @@ class ChatbotKeywordAdminTest extends TestCase
     {
         foreach (['customer', 'manager'] as $role) {
             $this->actingAs($this->makeUser($role, $role === 'manager' ? $this->makeBranch() : null))
-                ->get('/admin/chatbot-keywords')
+                ->get('/admin/tu-khoa-tro-ly')
                 ->assertForbidden();
         }
     }

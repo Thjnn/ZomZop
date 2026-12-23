@@ -60,7 +60,7 @@ class AccountRealDataTest extends TestCase
     {
         // Nhân viên không thấy khung chat trên giao diện; gọi thẳng API thì được trả lời như khách vãng lai
         $this->actingAs($this->makeUser('staff', $this->makeBranch()))
-            ->postJson('/chatbot/message', ['message' => 'kiểm tra đơn hàng của tôi'])
+            ->postJson('/tro-ly/message', ['message' => 'kiểm tra đơn hàng của tôi'])
             ->assertOk()
             ->assertJsonPath('link_url', route('login'));
         $this->assertDatabaseCount('ai_chat_sessions', 0);

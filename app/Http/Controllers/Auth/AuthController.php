@@ -76,7 +76,9 @@ class AuthController extends Controller
     /** Xử lý đăng ký */
     public function register(Request $request)
     {
-        // Validate
+        // Bỏ khoảng trắng trong SĐT ("090 123 4567"), cùng quy tắc với hồ sơ / sổ địa chỉ
+        $request->merge(['phone' => preg_replace('/\s+/', '', (string) $request->phone)]);
+
         $request->validate([
             'name'     => 'required|string|max:255',
             'email'    => ['required', 'email', 'max:150', function ($attribute, $value, $fail) {
@@ -84,7 +86,7 @@ class AuthController extends Controller
                     $fail('Email này đã được sử dụng.');
                 }
             }],
-            'phone'    => 'required|string|max:15',
+            'phone'    => ['required', 'regex:/^(0|\+84)[0-9]{9,10}$/'],
             'password' => 'required|min:6|confirmed', // confirmed = phải có password_confirmation
         ], [
             'name.required'      => 'Vui lòng nhập họ tên.',
@@ -92,6 +94,7 @@ class AuthController extends Controller
             'email.email'        => 'Email không đúng định dạng.',
             'email.unique'       => 'Email này đã được sử dụng.',
             'phone.required'     => 'Vui lòng nhập số điện thoại.',
+            'phone.regex'        => 'Số điện thoại không hợp lệ (VD: 0901234567).',
             'password.required'  => 'Vui lòng nhập mật khẩu.',
             'password.min'       => 'Mật khẩu phải ít nhất 6 ký tự.',
             'password.confirmed' => 'Xác nhận mật khẩu không khớp.',

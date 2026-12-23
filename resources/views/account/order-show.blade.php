@@ -28,6 +28,7 @@
 </ol>
 </section>
 @include('checkout.bank-transfer')
+@include('checkout.online-payment')
 <section class="bg-white rounded-2xl border p-5 space-y-4">
 @include('account.order-items')
 <div class="border-t pt-4 space-y-2">

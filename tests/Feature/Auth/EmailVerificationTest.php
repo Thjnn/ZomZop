@@ -156,4 +156,37 @@ class EmailVerificationTest extends TestCase
 
         $this->register('chu@gmail.com')->assertSessionHasErrors('email');
     }
+
+    public function test_register_rejects_invalid_phone_and_strips_spaces(): void
+    {
+        Notification::fake();
+
+        $this->post('/register', [
+            'name' => 'Khách', 'email' => 'sai@gmail.com', 'phone' => 'abc123',
+            'password' => 'matkhau123', 'password_confirmation' => 'matkhau123',
+        ])->assertSessionHasErrors('phone');
+        $this->assertGuest();
+
+        $this->post('/register', [
+            'name' => 'Khách', 'email' => 'dung@gmail.com', 'phone' => '090 123 4567',
+            'password' => 'matkhau123', 'password_confirmation' => 'matkhau123',
+        ])->assertRedirect(route('verification.notice'));
+        $this->assertSame('0901234567', User::where('email', 'dung@gmail.com')->value('phone'));
+    }
+
+    public function test_dev_machine_with_log_mailer_shows_verify_link(): void
+    {
+        Notification::fake();
+        $this->withoutVite();
+        $this->register();
+
+        // Máy dev, thư chỉ ghi log → hiện link để bấm xác thực luôn
+        $this->app['env'] = 'local';
+        config(['mail.default' => 'log']);
+        $this->get('/email/verify')->assertOk()->assertSee('Bấm vào đây để xác thực ngay');
+
+        // Host thật (production) không bao giờ lộ link
+        $this->app['env'] = 'production';
+        $this->get('/email/verify')->assertOk()->assertDontSee('Bấm vào đây để xác thực ngay');
+    }
 }

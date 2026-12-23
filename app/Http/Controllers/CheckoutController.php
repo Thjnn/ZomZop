@@ -11,6 +11,7 @@ use App\Models\OrderHistory;
 use App\Support\Shipping;
 use App\Services\BranchMenu;
 use App\Services\CouponService;
+use App\Services\PaymentGateway;
 use App\Support\PaymentMethods;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -198,6 +199,11 @@ class CheckoutController extends Controller
         });
 
         session()->forget(['cart', 'checkout.preferences']);
+
+        // MoMo / VNPay: chuyển sang cổng trả tiền luôn; lỡ huỷ thì trang đơn có nút "Thanh toán ngay"
+        if (PaymentGateway::awaitingPayment($order)) {
+            return redirect()->route('payment.pay', $order);
+        }
 
         return redirect()->route('order.success', ['orderCode' => $order->order_code])
             ->with('success', 'Đặt hàng thành công!');

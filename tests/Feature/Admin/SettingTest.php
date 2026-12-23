@@ -56,7 +56,7 @@ class SettingTest extends TestCase
 
     public function test_disabled_payment_method_is_hidden_and_rejected(): void
     {
-        $this->actingAs($this->makeUser('admin'))->put('/admin/settings', $this->validData()); // vnpay không còn cho chọn (chưa nối cổng)
+        $this->actingAs($this->makeUser('admin'))->put('/admin/settings', $this->validData()); // vnpay chưa có khoá cổng, không bật trang thử → không cho chọn
 
         $this->assertSame(['cash', 'bank'], PaymentMethods::enabled());
 

@@ -26,6 +26,14 @@
         <div class="bg-red-50 border border-red-300 text-red-700 rounded-lg px-4 py-3 mb-4 text-sm">{{ $errors->first() }}</div>
         @endif
 
+        @if ($devLink)
+        {{-- Chỉ hiện trên máy dev (thư ghi vào log, không gửi thật) --}}
+        <div class="bg-sky-50 border border-sky-300 text-sky-800 rounded-lg px-4 py-3 mb-4 text-sm text-left">
+            Máy đang chạy thử (MAIL_MAILER=log) nên thư không được gửi thật.
+            <a href="{{ $devLink }}" class="font-semibold underline">Bấm vào đây để xác thực ngay</a>.
+        </div>
+        @endif
+
         <form action="{{ route('verification.send') }}" method="POST" class="mb-3">
             @csrf
             <button type="submit" class="w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-3 rounded-lg transition duration-200">

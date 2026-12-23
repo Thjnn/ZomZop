@@ -6,6 +6,7 @@ use App\Http\Controllers\BranchController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AddressController;
@@ -68,7 +69,16 @@ Route::middleware('auth')->group(function () {
     Route::get('/checkout', [CheckoutController::class, 'index'])->middleware('verified')->name('checkout.index');
     Route::post('/checkout/store', [CheckoutController::class, 'store'])->middleware('verified')->name('checkout.store');
     Route::get('/order/{orderCode}', [CheckoutController::class, 'success'])->name('order.success');
+
+    // Thanh toán online MoMo / VNPay (chưa có khoá cổng thì /thu là trang thanh toán thử)
+    Route::get('/thanh-toan/{order}', [PaymentController::class, 'pay'])->whereNumber('order')->name('payment.pay');
+    Route::get('/thanh-toan/{order}/thu', [PaymentController::class, 'demo'])->whereNumber('order')->name('payment.demo');
+    Route::post('/thanh-toan/{order}/thu', [PaymentController::class, 'demoComplete'])->whereNumber('order')->name('payment.demo.complete');
 });
+
+// Cổng thanh toán gọi về: có chữ ký nên không cần đăng nhập; IPN là máy chủ cổng gọi nên bỏ CSRF (bootstrap/app.php)
+Route::get('/thanh-toan/ket-qua/{method}', [PaymentController::class, 'return'])->whereIn('method', ['momo', 'vnpay'])->name('payment.return');
+Route::match(['get', 'post'], '/thanh-toan/ipn/{method}', [PaymentController::class, 'ipn'])->whereIn('method', ['momo', 'vnpay'])->name('payment.ipn');
 
 // Trợ lý chat (dữ liệu cửa hàng + từ khoá + Gemini). Khách chưa đăng nhập cũng hỏi được (lịch sử lưu theo phiên)
 Route::get('/tro-ly/messages', [App\Http\Controllers\ChatbotController::class, 'messages'])->name('chatbot.messages');

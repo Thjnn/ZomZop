@@ -54,7 +54,7 @@ class ChatbotChatTest extends TestCase
     {
         $req = $user ? $this->actingAs($user) : $this;
 
-        return $req->postJson('/chatbot/message', ['message' => $message])->assertOk();
+        return $req->postJson('/tro-ly/message', ['message' => $message])->assertOk();
     }
 
     private function fakeGemini(array|string $body): void
@@ -96,7 +96,7 @@ class ChatbotChatTest extends TestCase
         $branch = $this->makeBranch();
         BranchMenuItem::create(['branch_id' => $branch->id, 'menu_item_id' => $m['classic']->id, 'price' => 61000, 'is_available' => true]);
 
-        $res = $this->withSession(['selected_branch_id' => $branch->id])->postJson('/chatbot/message', ['message' => 'Giá Classic Burger?']);
+        $res = $this->withSession(['selected_branch_id' => $branch->id])->postJson('/tro-ly/message', ['message' => 'Giá Classic Burger?']);
 
         $this->assertStringContainsString('61.000đ', $res->json('reply'));
         $this->assertStringContainsString('Chi nhánh A', $res->json('reply'));
@@ -271,7 +271,7 @@ class ChatbotChatTest extends TestCase
         $user = $this->makeUser('customer');
         $this->ask('giá classic burger', $user);
 
-        $this->actingAs($user)->getJson('/chatbot/messages')
+        $this->actingAs($user)->getJson('/tro-ly/messages')
             ->assertOk()
             ->assertJsonCount(2, 'messages')
             ->assertJsonPath('messages.0.content', 'giá classic burger')
@@ -281,7 +281,7 @@ class ChatbotChatTest extends TestCase
             $this->ask('menu', $user);
         }
 
-        $this->actingAs($user)->getJson('/chatbot/messages')->assertJsonCount(15, 'messages');
+        $this->actingAs($user)->getJson('/tro-ly/messages')->assertJsonCount(15, 'messages');
         $this->assertSame(8, $user->aiChatSessions()->sole()->message_count);
     }
 
@@ -289,7 +289,7 @@ class ChatbotChatTest extends TestCase
     {
         $this->ask('phí ship bao nhiêu');
 
-        $this->getJson('/chatbot/messages')->assertOk()->assertJsonCount(2, 'messages');
+        $this->getJson('/tro-ly/messages')->assertOk()->assertJsonCount(2, 'messages');
     }
 
     public function test_reset_clears_history(): void
@@ -297,9 +297,9 @@ class ChatbotChatTest extends TestCase
         $user = $this->makeUser('customer');
         $this->ask('menu', $user);
 
-        $this->actingAs($user)->postJson('/chatbot/reset')->assertOk();
+        $this->actingAs($user)->postJson('/tro-ly/reset')->assertOk();
 
-        $this->actingAs($user)->getJson('/chatbot/messages')->assertJsonCount(0, 'messages');
+        $this->actingAs($user)->getJson('/tro-ly/messages')->assertJsonCount(0, 'messages');
     }
 
     public function test_unexpected_error_still_returns_json(): void
@@ -311,8 +311,8 @@ class ChatbotChatTest extends TestCase
 
     public function test_message_is_required_and_at_most_500_chars(): void
     {
-        $this->postJson('/chatbot/message', ['message' => ''])->assertUnprocessable();
-        $this->postJson('/chatbot/message', ['message' => str_repeat('a', 501)])->assertUnprocessable();
+        $this->postJson('/tro-ly/message', ['message' => ''])->assertUnprocessable();
+        $this->postJson('/tro-ly/message', ['message' => str_repeat('a', 501)])->assertUnprocessable();
     }
 
     public function test_eleventh_message_in_a_minute_is_throttled(): void
@@ -323,6 +323,6 @@ class ChatbotChatTest extends TestCase
             $this->ask('menu', $user);
         }
 
-        $this->actingAs($user)->postJson('/chatbot/message', ['message' => 'menu'])->assertStatus(429);
+        $this->actingAs($user)->postJson('/tro-ly/message', ['message' => 'menu'])->assertStatus(429);
     }
 }

@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\URL;
 use Throwable;
 
 /** Xác thực email cho khách đăng ký bằng mật khẩu */
@@ -19,7 +20,23 @@ class EmailVerificationController extends Controller
             return redirect()->intended(route('home'));
         }
 
-        return view('auth.verify-email');
+        return view('auth.verify-email', ['devLink' => self::devLink($request->user())]);
+    }
+
+    /**
+     * ponytail: máy dev dùng MAIL_MAILER=log thì thư chỉ nằm trong storage/logs, không tới hộp thư
+     * → hiện thẳng link xác thực để cả nhóm đăng ký thử được. Chỉ khi APP_ENV=local, không bao giờ trên host.
+     */
+    private static function devLink(User $user): ?string
+    {
+        if (!app()->isLocal() || !in_array(config('mail.default'), ['log', 'array'], true)) {
+            return null;
+        }
+
+        return URL::temporarySignedRoute('verification.verify', now()->addMinutes(60), [
+            'id'   => $user->getKey(),
+            'hash' => sha1($user->getEmailForVerification()),
+        ], absolute: false);
     }
 
     /**

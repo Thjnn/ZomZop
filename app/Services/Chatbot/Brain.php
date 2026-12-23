@@ -1189,8 +1189,9 @@ class Brain
             ]];
         }
 
-        // Ngoài phạm vi (thời tiết, tin tức, học tập...)
-        if ($this->hasAny(['thoi tiet', 'troi mua', 'nhiet do', 'tin tuc', 'bong da', 'chinh tri', 'chung khoan', 'gia vang', 'bai tap', 'lap trinh', 'viet code', 'dich giup', 'tieng anh', 'lam toan', 'ngay may', 'hom nay thu', 'may gio roi'])) {
+        // Ngoài phạm vi (thời tiết, tin tức, học tập...). Câu vẫn hỏi chuyện ăn uống ("trời mưa nên ăn gì") thì không chặn
+        if (!$this->hasAny(['an gi', 'nen an', 'uong gi', 'goi y mon', 'mon gi', 'an mon'])
+            && $this->hasAny(['thoi tiet', 'troi mua', 'nhiet do', 'tin tuc', 'bong da', 'chinh tri', 'chung khoan', 'gia vang', 'bai tap', 'lap trinh', 'viet code', 'dich giup', 'tieng anh', 'lam toan', 'ngay may', 'hom nay thu', 'may gio roi'])) {
             return ['offtopic', [
                 'reply'       => 'Câu này nằm ngoài phạm vi của mình rồi 😅 Mình là trợ lý đặt món của ZomZop nên chỉ giỏi chuyện ăn uống: gợi ý món, báo giá, mã giảm giá, giao hàng và đơn hàng. Bạn hỏi mình mấy chuyện đó nhé!',
                 'suggestions' => ['Món nào bán chạy?', 'Gợi ý món cho 2 người dưới 150k', 'Có mã giảm giá không?'],

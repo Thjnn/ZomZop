@@ -26,6 +26,7 @@ Route tách theo khu vực, nạp trong `bootstrap/app.php` (`then:`): `routes/w
 - **Chi nhánh đang chọn** của khách nằm ở `session('selected_branch_id')`. Mọi quy tắc món đang bán / giá chi nhánh / tồn kho / topping gom trong `App\Services\BranchMenu` (đọc docblock đầu file) — dùng chung cho khách, manager, POS; đừng tự query `branch_menu_items`.
 - **Giỏ hàng** nằm trong `session('cart')`, middleware `SyncSavedCart` (gắn vào nhóm `web`) chép sang cột `users.cart` qua `App\Support\SavedCart` để đăng nhập lại không mất giỏ.
 - **Trạng thái đơn**: chỉ đổi qua `OrderStatusService::transition()` (máy trạng thái `TRANSITIONS`, ghi `order_histories`). `orders.channel` = `online` (khách đặt) hoặc `pos` (staff bán tại quầy); hộp thư khách (`CustomerInbox`) dựng từ `order_histories` của đơn online + `coupon_notifications`.
+- **Thanh toán online**: phương thức trong `App\Support\PaymentMethods` (tiền mặt, chuyển khoản VietQR, MoMo, VNPay). MoMo/VNPay đi qua `App\Services\PaymentGateway` (ký HMAC, return URL + IPN `/thanh-toan/ipn/*` bỏ CSRF); chưa có khoá `MOMO_*`/`VNPAY_*` thì dùng trang thanh toán thử khi `services.payment_demo` bật (mặc định chỉ `APP_ENV=local`).
 - **Chatbot** (`App\Services\Chatbot`): khớp `ChatbotKeyword` soạn sẵn trước, không khớp mới gọi Gemini (`GEMINI_*` trong `.env`), lỗi thì trả câu dự phòng.
 - Đăng nhập Google/Facebook qua Socialite (`GOOGLE_*`, `FACEBOOK_*`).
 

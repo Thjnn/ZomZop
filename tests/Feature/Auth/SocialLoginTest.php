@@ -92,15 +92,16 @@ class SocialLoginTest extends TestCase
         $this->assertAuthenticatedAs($customer);
     }
 
-    public function test_staff_email_cannot_log_in_with_google(): void
+    public function test_staff_email_can_log_in_with_google(): void
     {
+        // Nhân viên/quản lý được đăng nhập Google bằng đúng email tài khoản, vào thẳng khu làm việc
         $manager = $this->makeUser('manager', $this->makeBranch());
         $this->googleReturns($manager->email);
 
-        $this->get('/auth/google/callback')->assertRedirect(route('login'));
+        $this->get('/auth/google/callback')->assertRedirect(route('manager.dashboard'));
 
-        $this->assertGuest();
-        $this->assertNull($manager->fresh()->google_id);
+        $this->assertAuthenticatedAs($manager);
+        $this->assertSame('g-1', $manager->fresh()->google_id);
     }
 
     public function test_locked_customer_is_rejected(): void

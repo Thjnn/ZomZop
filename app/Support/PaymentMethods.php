@@ -4,17 +4,20 @@ namespace App\Support;
 
 use App\Models\Order;
 use App\Models\Setting;
+use App\Services\PaymentGateway;
 
 class PaymentMethods
 {
     /** Phương thức của đơn online (admin bật/tắt được) */
-    public const LABELS = ['cash' => 'Tiền mặt', 'bank' => 'Chuyển khoản'];
+    public const LABELS = ['cash' => 'Tiền mặt', 'bank' => 'Chuyển khoản', 'momo' => 'Ví MoMo', 'vnpay' => 'VNPay'];
 
-    /**
-     * ponytail: MoMo/VNPay chưa nối cổng thanh toán nên không cho khách chọn nữa (chọn xong không trả được tiền);
-     * chỉ giữ tên để hiển thị đơn cũ + báo cáo. Nối cổng thật thì chuyển lại vào LABELS.
-     */
-    public const LEGACY_LABELS = ['momo' => 'MoMo', 'vnpay' => 'VNPay'];
+    /** Mô tả ngắn dưới mỗi lựa chọn ở checkout */
+    public const HINTS = [
+        'cash'  => 'Thanh toán khi nhận món',
+        'bank'  => 'Quét mã VietQR bằng app ngân hàng sau khi đặt',
+        'momo'  => 'Chuyển sang ví MoMo để thanh toán ngay',
+        'vnpay' => 'Thẻ ATM / Visa / QR qua cổng VNPay',
+    ];
 
     /** Phương thức tại quầy POS; 'card' chỉ có ở quầy nên không nằm trong LABELS (không hiện ở checkout online) */
     public const POS_LABELS = ['cash' => 'Tiền mặt', 'bank' => 'Chuyển khoản', 'card' => 'Thẻ ngân hàng'];
@@ -22,17 +25,28 @@ class PaymentMethods
     /** Tên hiển thị cho mọi phương thức (online + POS) */
     public static function label(?string $key): string
     {
-        return (self::LABELS + self::POS_LABELS + self::LEGACY_LABELS)[$key] ?? (string) $key;
+        return (self::LABELS + self::POS_LABELS)[$key] ?? (string) $key;
     }
 
-    /** Các phương thức admin đang bật (chưa cài đặt gì = bật hết). Chuyển khoản cần có số tài khoản trong .env */
+    /**
+     * Các phương thức admin đang bật (chưa cài đặt gì = bật hết).
+     * Chuyển khoản cần số tài khoản trong .env; MoMo/VNPay cần khoá cổng (hoặc đang chạy trang thanh toán thử).
+     */
     public static function enabled(): array
     {
         return array_values(array_filter(
             array_keys(self::LABELS),
-            fn ($key) => (string) Setting::get("payment_{$key}", '1') === '1'
-                && ($key !== 'bank' || config('services.bank.account'))
+            fn ($key) => (string) Setting::get("payment_{$key}", '1') === '1' && self::ready($key)
         ));
+    }
+
+    private static function ready(string $key): bool
+    {
+        return match ($key) {
+            'bank'          => (bool) config('services.bank.account'),
+            'momo', 'vnpay' => PaymentGateway::available($key),
+            default         => true,
+        };
     }
 
     /** Nội dung chuyển khoản: chỉ chữ + số để app ngân hàng nào cũng giữ nguyên, quản lý dò theo mã đơn */

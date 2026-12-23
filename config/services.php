@@ -43,6 +43,24 @@ return [
         'holder'  => env('BANK_ACCOUNT_HOLDER'),
     ],
 
+    // Cổng VNPay (sandbox: đăng ký tại sandbox.vnpayment.vn/devreg để lấy TMN code + hash secret)
+    'vnpay' => [
+        'tmn_code'    => env('VNPAY_TMN_CODE'),
+        'hash_secret' => env('VNPAY_HASH_SECRET'),
+        'url'         => env('VNPAY_URL', 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html'),
+    ],
+
+    // Ví MoMo (môi trường test: developers.momo.vn → mục "Thông tin test")
+    'momo' => [
+        'partner_code' => env('MOMO_PARTNER_CODE'),
+        'access_key'   => env('MOMO_ACCESS_KEY'),
+        'secret_key'   => env('MOMO_SECRET_KEY'),
+        'endpoint'     => env('MOMO_ENDPOINT', 'https://test-payment.momo.vn/v2/gateway/api/create'),
+    ],
+
+    // Chưa có khoá MoMo/VNPay thì dùng trang thanh toán thử để demo luồng. Mặc định chỉ bật trên máy dev (APP_ENV=local)
+    'payment_demo' => (bool) env('PAYMENT_DEMO', env('APP_ENV') === 'local'),
+
     // Đăng nhập bằng Google / Facebook. Chưa điền client_id thì bấm nút sẽ báo chưa cấu hình.
     // URL trả về mặc định = <địa chỉ đang mở web>/auth/{google|facebook}/callback, ví dụ
     // http://localhost:8000/auth/google/callback; phải khai báo y hệt trong Google Cloud Console / Meta for Developers.

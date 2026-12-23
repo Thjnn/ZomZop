@@ -29,6 +29,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Giỏ hàng lưu theo tài khoản, đăng xuất rồi vào lại vẫn còn
         $middleware->web(append: [\App\Http\Middleware\SyncSavedCart::class]);
 
+        // MoMo / VNPay gọi IPN từ máy chủ của họ, không có token CSRF (đã kiểm chữ ký trong PaymentGateway)
+        $middleware->validateCsrfTokens(except: ['thanh-toan/ipn/*']);
+
         $middleware->alias([
             'role'  => \App\Http\Middleware\EnsureRole::class,
             'kiosk' => \App\Http\Middleware\AuthenticateKiosk::class,
