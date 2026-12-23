@@ -12,6 +12,7 @@ use App\Support\Shipping;
 use App\Services\BranchMenu;
 use App\Services\CouponService;
 use App\Services\PaymentGateway;
+use App\Support\OrderMails;
 use App\Support\PaymentMethods;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -199,6 +200,7 @@ class CheckoutController extends Controller
         });
 
         session()->forget(['cart', 'checkout.preferences']);
+        OrderMails::send($order, 'placed');
 
         // MoMo / VNPay: chuyển sang cổng trả tiền luôn; lỡ huỷ thì trang đơn có nút "Thanh toán ngay"
         if (PaymentGateway::awaitingPayment($order)) {

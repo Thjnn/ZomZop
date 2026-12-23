@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Order;
+use App\Support\OrderMails;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -93,6 +94,7 @@ class PaymentGateway
             }
 
             $order->update(['payment_status' => 'paid', 'paid_at' => now()]);
+            OrderMails::send($order, 'paid');
 
             return $order;
         });

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Manager;
 use App\Models\Order;
 use App\Services\OrderStatusService;
 use App\Support\ExcelReport;
+use App\Support\OrderMails;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -150,7 +151,10 @@ class OrderController extends ManagerController
             return back()->withErrors(['status' => 'Chỉ xác nhận tiền cho đơn chuyển khoản chưa huỷ.']);
         }
 
-        $order->update(['payment_status' => 'paid']);
+        if (!$order->isPaid()) {
+            $order->update(['payment_status' => 'paid', 'paid_at' => now()]);
+            OrderMails::send($order, 'paid');
+        }
 
         return back()->with('success', "Đơn {$order->order_code}: đã nhận tiền chuyển khoản.");
     }

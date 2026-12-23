@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Order;
 use App\Models\OrderHistory;
 use App\Models\User;
+use App\Support\OrderMails;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -67,6 +68,7 @@ class OrderStatusService
                 'changed_by'  => $by->id,
                 'note'        => $note,
             ]);
+            OrderMails::send($fresh, 'status'); // thư chỉ đi sau khi commit
 
             return $fresh;
         });

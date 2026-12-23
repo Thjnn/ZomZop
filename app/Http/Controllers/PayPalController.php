@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Services\PayPal;
+use App\Support\OrderMails;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -34,6 +35,7 @@ class PayPalController extends Controller
             $result = PayPal::capture($fresh);
             if ($result['paid']) {
                 $fresh->update(['payment_status' => 'paid', 'paid_at' => now()]);
+                OrderMails::send($fresh, 'paid');
             }
 
             return $result;

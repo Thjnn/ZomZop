@@ -83,7 +83,7 @@
                         <input type="checkbox" name="remember" class="rounded border-gray-300">
                         Ghi nhớ đăng nhập
                     </label>
-                    <a href="#" class="text-sm text-red-500 hover:underline">Quên mật khẩu?</a>
+                    <a href="{{ route('password.request') }}" class="text-sm text-red-500 hover:underline">Quên mật khẩu?</a>
                 </div>
 
                 {{-- Nút đăng nhập --}}
