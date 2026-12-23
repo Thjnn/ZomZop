@@ -56,6 +56,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
     Route::post('/checkout/store', [CheckoutController::class, 'store'])->name('checkout.store');
     Route::get('/order/{orderCode}', [CheckoutController::class, 'success'])->name('order.success');
+
+    // Thanh toán PayPal: bắt đầu → PayPal duyệt → return → redirect cancel
+    Route::get('/checkout/paypal/{orderCode}/start', [\App\Http\Controllers\PayPalController::class, 'start'])->name('paypal.start');
+    Route::get('/checkout/paypal/{orderCode}/return', [\App\Http\Controllers\PayPalController::class, 'capture'])->name('paypal.return');
+    Route::get('/checkout/paypal/{orderCode}/cancel', [\App\Http\Controllers\PayPalController::class, 'cancel'])->name('paypal.cancel');
 });
 
 // Chatbot khách hàng (từ khoá + Gemini) — chỉ khách đã đăng nhập

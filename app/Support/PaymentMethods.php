@@ -4,11 +4,12 @@ namespace App\Support;
 
 use App\Models\Order;
 use App\Models\Setting;
+use App\Services\PayPal;
 
 class PaymentMethods
 {
     /** Phương thức của đơn online (admin bật/tắt được) */
-    public const LABELS = ['cash' => 'Tiền mặt', 'bank' => 'Chuyển khoản'];
+    public const LABELS = ['cash' => 'Tiền mặt', 'bank' => 'Chuyển khoản', 'paypal' => 'PayPal'];
 
     /**
      * ponytail: MoMo/VNPay chưa nối cổng thanh toán nên không cho khách chọn nữa (chọn xong không trả được tiền);
@@ -25,13 +26,14 @@ class PaymentMethods
         return (self::LABELS + self::POS_LABELS + self::LEGACY_LABELS)[$key] ?? (string) $key;
     }
 
-    /** Các phương thức admin đang bật (chưa cài đặt gì = bật hết). Chuyển khoản cần có số tài khoản trong .env */
+    /** Các phương thức admin đang bật (chưa cài đặt gì = bật hết). Chuyển khoản cần số tài khoản, PayPal cần Client ID/Secret */
     public static function enabled(): array
     {
         return array_values(array_filter(
             array_keys(self::LABELS),
             fn ($key) => (string) Setting::get("payment_{$key}", '1') === '1'
                 && ($key !== 'bank' || config('services.bank.account'))
+                && ($key !== 'paypal' || PayPal::configured())
         ));
     }
 

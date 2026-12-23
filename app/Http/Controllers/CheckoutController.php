@@ -199,6 +199,11 @@ class CheckoutController extends Controller
 
         session()->forget(['cart', 'checkout.preferences']);
 
+        // PayPal: chuyển thẳng sang cổng thanh toán; lỗi tạo giao dịch sẽ quay về trang thành công kèm thông báo
+        if ($order->payment_method === 'paypal') {
+            return redirect()->route('paypal.start', $order->order_code);
+        }
+
         return redirect()->route('order.success', ['orderCode' => $order->order_code])
             ->with('success', 'Đặt hàng thành công!');
     }

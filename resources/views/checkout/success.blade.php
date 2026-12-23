@@ -13,6 +13,13 @@
         <p class="text-slate-500 mt-2">Cảm ơn bạn đã đặt hàng tại ZomZop</p>
     </div>
 
+    @if (session('success'))
+    <div class="bg-green-50 text-green-700 rounded-2xl p-4 text-sm text-left">{{ session('success') }}</div>
+    @endif
+    @if (session('error'))
+    <div class="bg-red-50 text-red-600 rounded-2xl p-4 text-sm text-left">{{ session('error') }}</div>
+    @endif
+
     <div class="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 space-y-4 text-left">
         <div class="flex items-center justify-between">
             <span class="text-sm text-slate-500">Mã đơn</span>
@@ -34,7 +41,7 @@
         @endif
         <div class="flex items-center justify-between">
             <span class="text-sm text-slate-500">Phương thức thanh toán</span>
-            <span class="font-semibold text-slate-700">{{ \App\Support\PaymentMethods::label($order->payment_method) }}</span>
+            <span class="font-semibold text-slate-700">{{ \App\Support\PaymentMethods::label($order->payment_method) }} · {{ $order->isPaid() ? 'Đã thanh toán' : 'Chưa thanh toán' }}</span>
         </div>
         <div class="flex items-center justify-between">
             <span class="text-sm text-slate-500">Trạng thái</span>
@@ -47,6 +54,8 @@
     </div>
 
     @include('checkout.bank-transfer')
+
+    @include('checkout.paypal-payment')
 
     <div class="bg-blue-50 rounded-2xl p-4 text-sm text-blue-700 text-left flex items-start gap-3">
         <span class="text-lg mt-0.5">📌</span>

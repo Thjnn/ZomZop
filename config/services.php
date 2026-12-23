@@ -43,6 +43,15 @@ return [
         'holder'  => env('BANK_ACCOUNT_HOLDER'),
     ],
 
+    // PayPal (REST Orders v2). Để trống CLIENT_ID/SECRET = tắt phương thức PayPal.
+    // PayPal không nhận VND: đơn được quy đổi sang USD theo VND_PER_USD (chỉ để thanh toán thử).
+    'paypal' => [
+        'client_id'   => env('PAYPAL_CLIENT_ID'),
+        'secret'      => env('PAYPAL_SECRET'),
+        'mode'        => env('PAYPAL_MODE', 'sandbox'), // sandbox | live
+        'vnd_per_usd' => (int) env('PAYPAL_VND_PER_USD', 25000),
+    ],
+
     // Đăng nhập bằng Google / Facebook. Chưa điền client_id thì nút tương ứng tự ẩn.
     // URL trả về phải khai báo y hệt trong Google Cloud Console / Meta for Developers.
     'google' => [
