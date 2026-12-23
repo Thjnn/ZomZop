@@ -96,6 +96,7 @@ class PayPalCheckoutTest extends TestCase
     {
         $this->fakePayPal();
         $order = $this->paypalOrder();
+        $order->update(['payment_ref' => null]); // đơn vừa đặt, chưa có giao dịch PayPal
 
         $this->actingAs($order->user)->get(route('paypal.start', $order->order_code))
             ->assertRedirect('https://www.sandbox.paypal.com/checkoutnow?token=PP-ORDER-NEW');
@@ -161,5 +162,53 @@ class PayPalCheckoutTest extends TestCase
             ->assertSessionHas('error');
 
         $this->assertSame('unpaid', $order->fresh()->payment_status);
+    }
+
+    public function test_start_captures_previously_approved_transaction_instead_of_charging_again(): void
+    {
+        $this->fakePayPal(); // giao dịch cũ PP-ORDER-1 đã được khách duyệt → capture thành công
+        $order = $this->paypalOrder();
+
+        $this->actingAs($order->user)->get(route('paypal.start', $order->order_code))
+            ->assertRedirect(route('order.success', $order->order_code));
+
+        $this->assertTrue($order->fresh()->isPaid());
+        Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/v2/checkout/orders'));
+    }
+
+    public function test_start_does_not_create_new_transaction_while_previous_is_pending(): void
+    {
+        $this->fakePayPal(['status' => 'COMPLETED', 'purchase_units' => [['payments' => ['captures' => [['id' => 'CAP-1', 'status' => 'PENDING']]]]]]);
+        $order = $this->paypalOrder();
+
+        $this->actingAs($order->user)->get(route('paypal.start', $order->order_code))
+            ->assertRedirect(route('order.success', $order->order_code))->assertSessionHas('error');
+
+        $this->assertSame('PP-ORDER-1', $order->fresh()->payment_ref);
+        $this->assertFalse($order->fresh()->isPaid());
+        Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/v2/checkout/orders'));
+    }
+
+    public function test_cash_order_cannot_be_switched_to_paypal(): void
+    {
+        Http::fake();
+        $order = $this->paypalOrder();
+        $order->update(['payment_method' => 'cash', 'payment_ref' => null]);
+
+        $this->actingAs($order->user)->get(route('paypal.start', $order->order_code))->assertNotFound();
+        $this->assertSame('cash', $order->fresh()->payment_method);
+        Http::assertNothingSent();
+    }
+
+    public function test_cancelled_order_is_not_captured(): void
+    {
+        $this->fakePayPal();
+        $order = $this->paypalOrder();
+        $order->update(['status' => 'cancelled']);
+
+        $this->actingAs($order->user)->get(route('paypal.return', [$order->order_code, 'token' => 'PP-ORDER-1']))
+            ->assertSessionHas('error');
+        $this->assertFalse($order->fresh()->isPaid());
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), '/capture'));
     }
 }

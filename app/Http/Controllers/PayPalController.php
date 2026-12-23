@@ -4,15 +4,40 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Services\PayPal;
-use App\Support\PaymentMethods;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class PayPalController extends Controller
 {
-    /** Chỉ chủ đơn (khách đang đăng nhập) mới được thao tác */
+    /** Chỉ đơn PayPal của chính khách đang đăng nhập (đơn tiền mặt/MoMo... không đổi sang PayPal ở đây) */
     private function ownOrder(string $orderCode): Order
     {
-        return Order::where('order_code', $orderCode)->where('user_id', auth()->id())->firstOrFail();
+        return Order::where('order_code', $orderCode)->where('user_id', auth()->id())
+            ->where('payment_method', 'paypal')->firstOrFail();
+    }
+
+    /**
+     * Thu tiền giao dịch PayPal hiện có của đơn, trong lúc khoá dòng đơn:
+     * huỷ đơn (khách hoặc quản lý) cũng khoá dòng này nên không thể vừa huỷ vừa thu tiền.
+     * Trả kết quả PayPal::capture, hoặc null khi đơn đã huỷ / đã trả.
+     * ponytail: chưa có webhook PayPal; giao dịch PENDING chỉ được chốt khi khách bấm thanh toán lại hoặc quay về.
+     */
+    private function captureLocked(Order $order): ?array
+    {
+        return DB::transaction(function () use ($order) {
+            $fresh = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($fresh->isPaid() || $fresh->isCancelled()) {
+                return null;
+            }
+
+            $result = PayPal::capture($fresh);
+            if ($result['paid']) {
+                $fresh->update(['payment_status' => 'paid', 'paid_at' => now()]);
+            }
+
+            return $result;
+        });
     }
 
     /** Tạo giao dịch PayPal rồi chuyển khách sang trang duyệt thanh toán */
@@ -27,12 +52,14 @@ class PayPalController extends Controller
             return redirect()->route('order.success', $order->order_code)->with('error', 'Đơn hàng đã huỷ, không thể thanh toán.');
         }
 
-        // Cho phép đổi sang PayPal ở bước thanh toán (giống Ecommerce_B6), nhưng chỉ khi admin đang bật PayPal
-        if ($order->payment_method !== 'paypal') {
-            if (!in_array('paypal', PaymentMethods::enabled(), true)) {
-                return redirect()->route('order.success', $order->order_code)->with('error', 'PayPal đang tạm ngưng.');
+        // Đã có giao dịch cũ (khách duyệt nhưng chưa quay về, hoặc PayPal đang xử lý) → chốt giao dịch đó trước,
+        // không tạo giao dịch mới để tránh trừ tiền 2 lần
+        if ($order->payment_ref) {
+            $previous = $this->captureLocked($order);
+            if ($previous && ($previous['paid'] || !empty($previous['pending']))) {
+                return redirect()->route('order.success', $order->order_code)
+                    ->with($previous['paid'] ? 'success' : 'error', $previous['message']);
             }
-            $order->update(['payment_method' => 'paypal']);
         }
 
         $result = PayPal::createOrder($order);
@@ -53,26 +80,24 @@ class PayPalController extends Controller
         if ($order->isPaid()) {
             return redirect()->route('order.success', $order->order_code)->with('success', 'Đơn hàng đã được thanh toán.');
         }
-        if ($order->isCancelled()) {
-            return redirect()->route('order.success', $order->order_code)
-                ->with('error', 'Đơn hàng đã huỷ, không thể thanh toán. Nếu bạn đã bị trừ tiền, vui lòng liên hệ hỗ trợ.');
-        }
         // Chống giả mạo: token phải là giao dịch hệ thống tạo cho chính đơn này
         if ($token === '' || $token !== (string) $order->payment_ref) {
             return redirect()->route('order.success', $order->order_code)->with('error', 'Giao dịch PayPal không hợp lệ cho đơn này.');
         }
 
-        $result = PayPal::capture($order);
-        if ($result['paid']) {
-            Order::whereKey($order->id)->where('payment_status', '!=', 'paid')->update([
-                'payment_status' => 'paid',
-                'paid_at' => now(),
-            ]);
+        $result = $this->captureLocked($order);
+        if ($result === null) {
+            $order->refresh();
+            if ($order->isPaid()) {
+                return redirect()->route('order.success', $order->order_code)->with('success', 'Đơn hàng đã được thanh toán.');
+            }
+            Log::warning('Khách duyệt PayPal cho đơn đã huỷ', ['order' => $order->order_code, 'paypal' => $order->payment_ref]);
 
-            return redirect()->route('order.success', $order->order_code)->with('success', $result['message']);
+            return redirect()->route('order.success', $order->order_code)
+                ->with('error', 'Đơn hàng đã huỷ nên chưa thu tiền PayPal. Nếu bạn đã bị trừ tiền, vui lòng liên hệ hỗ trợ.');
         }
 
-        return redirect()->route('order.success', $order->order_code)->with('error', $result['message']);
+        return redirect()->route('order.success', $order->order_code)->with($result['paid'] ? 'success' : 'error', $result['message']);
     }
 
     /** Khách bấm "Cancel and return" trên PayPal: chưa thu tiền, giữ đơn để thanh toán lại */

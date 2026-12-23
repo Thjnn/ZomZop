@@ -98,7 +98,7 @@ class PayPal
     }
 
     /**
-     * Thu tiền order PayPal đã được khách duyệt. Trả ['paid' => bool, 'message' => string].
+     * Thu tiền order PayPal đã được khách duyệt. Trả ['paid' => bool, 'message' => string] (+ 'pending' => true khi PayPal còn đang xử lý).
      * Chỉ đánh dấu đã trả khi PayPal báo COMPLETED và số tiền/loại tiền khớp đơn.
      */
     public static function capture(Order $order): array
@@ -142,7 +142,7 @@ class PayPal
         }
 
         if ($capStatus === 'PENDING' || ($data['status'] ?? '') === 'PENDING') {
-            return ['paid' => false, 'message' => 'PayPal đang xử lý giao dịch, đơn hàng sẽ được cập nhật khi hoàn tất.'];
+            return ['paid' => false, 'pending' => true, 'message' => 'PayPal đang xử lý giao dịch, đơn hàng sẽ được cập nhật khi hoàn tất.'];
         }
 
         // Chỉ báo thất bại khi PayPal từ chối rõ ràng; lỗi khác giữ đơn để khách thử lại
