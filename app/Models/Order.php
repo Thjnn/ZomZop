@@ -27,6 +27,8 @@ class Order extends Model
         'total',
         'payment_method',
         'payment_status',
+        'payment_ref',
+        'paid_at',
         'cash_received',
         'change_amount',
         'delivery_address',
@@ -44,6 +46,7 @@ class Order extends Model
         'cash_received'  => 'integer',
         'change_amount'  => 'integer',
         'estimated_time' => 'datetime',
+        'paid_at'        => 'datetime',
     ];
 
     /** Hình thức đơn: online có takeaway/delivery, POS có thêm dine_in */

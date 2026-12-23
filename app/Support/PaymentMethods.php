@@ -5,18 +5,20 @@ namespace App\Support;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Services\PaymentGateway;
+use App\Services\PayPal;
 
 class PaymentMethods
 {
     /** Phương thức của đơn online (admin bật/tắt được) */
-    public const LABELS = ['cash' => 'Tiền mặt', 'bank' => 'Chuyển khoản', 'momo' => 'Ví MoMo', 'vnpay' => 'VNPay'];
+    public const LABELS = ['cash' => 'Tiền mặt', 'bank' => 'Chuyển khoản', 'momo' => 'Ví MoMo', 'vnpay' => 'VNPay', 'paypal' => 'PayPal'];
 
     /** Mô tả ngắn dưới mỗi lựa chọn ở checkout */
     public const HINTS = [
-        'cash'  => 'Thanh toán khi nhận món',
-        'bank'  => 'Quét mã VietQR bằng app ngân hàng sau khi đặt',
-        'momo'  => 'Chuyển sang ví MoMo để thanh toán ngay',
-        'vnpay' => 'Thẻ ATM / Visa / QR qua cổng VNPay',
+        'cash'   => 'Thanh toán khi nhận món',
+        'bank'   => 'Quét mã VietQR bằng app ngân hàng sau khi đặt',
+        'momo'   => 'Chuyển sang ví MoMo để thanh toán ngay',
+        'vnpay'  => 'Thẻ ATM / Visa / QR qua cổng VNPay',
+        'paypal' => 'Thanh toán qua PayPal sau khi đặt (quy đổi USD)',
     ];
 
     /** Phương thức tại quầy POS; 'card' chỉ có ở quầy nên không nằm trong LABELS (không hiện ở checkout online) */
@@ -30,7 +32,8 @@ class PaymentMethods
 
     /**
      * Các phương thức admin đang bật (chưa cài đặt gì = bật hết).
-     * Chuyển khoản cần số tài khoản trong .env; MoMo/VNPay cần khoá cổng (hoặc đang chạy trang thanh toán thử).
+     * Chuyển khoản cần số tài khoản trong .env; MoMo/VNPay cần khoá cổng (hoặc đang chạy trang thanh toán thử);
+     * PayPal cần Client ID/Secret.
      */
     public static function enabled(): array
     {
@@ -45,6 +48,7 @@ class PaymentMethods
         return match ($key) {
             'bank'          => (bool) config('services.bank.account'),
             'momo', 'vnpay' => PaymentGateway::available($key),
+            'paypal'        => PayPal::configured(),
             default         => true,
         };
     }

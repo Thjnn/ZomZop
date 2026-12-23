@@ -93,26 +93,41 @@
         @php
         $image = $item->images->first();
         $imgSrc = $image ? $image->image_url : $item->image_url;
-        $hasDiscount = $item->discount_percent > 0;
-        $finalPrice = $hasDiscount
-        ? $item->base_price * (1 - $item->discount_percent / 100)
-        : $item->base_price;
         @endphp
 
-        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-100 flex items-center gap-4 hover:shadow-md transition">
-            <div class="w-44 h-32 overflow-hidden rounded-2xl flex-shrink-0">
-                <img src="{{ $imgSrc }}" alt="{{ $item->name }}" class="w-full h-full object-cover">
+        {{-- data-item-id: bấm vào thẻ mở modal món (resources/js/item-modal.js), giống thẻ món thường --}}
+        <article data-item-id="{{ $item->id }}" class="group bg-white rounded-3xl p-4 shadow-sm border border-slate-100 flex items-center gap-4 hover:shadow-md transition cursor-pointer">
+            <div class="relative w-44 h-32 overflow-hidden rounded-2xl flex-shrink-0">
+                <img src="{{ $imgSrc }}" alt="{{ $item->name }}" class="w-full h-full object-cover transition duration-300 group-hover:scale-105">
+                @if ($item->is_on_sale)
+                <span class="absolute left-2 top-2 rounded-full bg-[#ff6a61] px-2.5 py-0.5 text-[10px] font-bold text-white">GIẢM {{ $item->discount_percent }}%</span>
+                @endif
+                <button class="btn-favorite absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-500 shadow-sm transition hover:text-red-500 cursor-pointer" aria-label="Yêu thích {{ $item->name }}">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m12 21-1.45-1.32C5.4 15.36 2 12.28 2 8.5A4.5 4.5 0 0 1 6.5 4C8.24 4 9.91 4.81 11 6.09 12.09 4.81 13.76 4 15.5 4A4.5 4.5 0 0 1 20 8.5c0 3.78-3.4 6.86-8.55 11.18Z" />
+                    </svg>
+                </button>
             </div>
-            <div class="flex-1">
-                <h4 class="text-xl font-extrabold text-slate-900">{{ $item->name }}</h4>
+            <div class="flex-1 min-w-0">
+                <h4 class="text-xl font-extrabold text-slate-900 group-hover:text-red-500 transition">{{ $item->name }}</h4>
                 @if ($item->description)
                 <p class="text-slate-500 mt-1 text-sm line-clamp-2">{{ $item->description }}</p>
                 @endif
-                <div class="mt-3 text-red-500 text-xl font-extrabold">
-                    {{ number_format($finalPrice, 0, ',', '.') }} đ
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        @if ($item->is_on_sale)
+                        <span class="block text-xs text-slate-400 line-through">{{ $item->display_base_price }}</span>
+                        @endif
+                        <span class="text-red-500 text-xl font-extrabold">{{ $item->display_price }}</span>
+                    </div>
+                    <button data-id="{{ $item->id }}" data-name="{{ $item->name }}" data-price="{{ $item->discounted_price }}"
+                        @if ($item->has_toppings) data-has-toppings="1" @endif
+                        class="btn-add-cart inline-flex items-center gap-1.5 rounded-full bg-red-500 hover:bg-red-600 px-3 py-1.5 text-sm font-semibold text-white transition cursor-pointer">
+                        <span aria-hidden="true">+</span> Thêm
+                    </button>
                 </div>
             </div>
-        </div>
+        </article>
         @endforeach
     </div>
 </section>

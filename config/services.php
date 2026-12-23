@@ -61,6 +61,15 @@ return [
     // Chưa có khoá MoMo/VNPay thì dùng trang thanh toán thử để demo luồng. Mặc định chỉ bật trên máy dev (APP_ENV=local)
     'payment_demo' => (bool) env('PAYMENT_DEMO', env('APP_ENV') === 'local'),
 
+    // PayPal (REST Orders v2). Để trống CLIENT_ID/SECRET = tắt phương thức PayPal.
+    // PayPal không nhận VND: đơn được quy đổi sang USD theo VND_PER_USD (chỉ để thanh toán thử).
+    'paypal' => [
+        'client_id'   => env('PAYPAL_CLIENT_ID'),
+        'secret'      => env('PAYPAL_SECRET'),
+        'mode'        => env('PAYPAL_MODE', 'sandbox'), // sandbox | live
+        'vnd_per_usd' => (int) env('PAYPAL_VND_PER_USD', 25000),
+    ],
+
     // Đăng nhập bằng Google / Facebook. Chưa điền client_id thì bấm nút sẽ báo chưa cấu hình.
     // URL trả về mặc định = <địa chỉ đang mở web>/auth/{google|facebook}/callback, ví dụ
     // http://localhost:8000/auth/google/callback; phải khai báo y hệt trong Google Cloud Console / Meta for Developers.

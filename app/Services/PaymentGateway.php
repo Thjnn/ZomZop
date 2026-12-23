@@ -92,7 +92,7 @@ class PaymentGateway
                 return null;
             }
 
-            $order->update(['payment_status' => 'paid']);
+            $order->update(['payment_status' => 'paid', 'paid_at' => now()]);
 
             return $order;
         });

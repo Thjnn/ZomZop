@@ -20,18 +20,22 @@ class EmailVerificationController extends Controller
             return redirect()->intended(route('home'));
         }
 
-        return view('auth.verify-email', ['devLink' => self::devLink($request->user())]);
+        return view('auth.verify-email', ['devLink' => self::devLink($request)]);
     }
 
     /**
      * ponytail: máy dev dùng MAIL_MAILER=log thì thư chỉ nằm trong storage/logs, không tới hộp thư
-     * → hiện thẳng link xác thực để cả nhóm đăng ký thử được. Chỉ khi APP_ENV=local, không bao giờ trên host.
+     * → hiện thẳng link xác thực để cả nhóm đăng ký thử được. Chỉ khi APP_ENV=local và mở web ngay trên máy đó:
+     * qua link chia sẻ (tunnel) thì IP là của khách bên ngoài → không hiện, tránh người lạ xác thực email của người khác.
      */
-    private static function devLink(User $user): ?string
+    private static function devLink(Request $request): ?string
     {
-        if (!app()->isLocal() || !in_array(config('mail.default'), ['log', 'array'], true)) {
+        $onThisMachine = in_array($request->ip(), ['127.0.0.1', '::1'], true)
+            && in_array($request->getHost(), ['localhost', '127.0.0.1'], true);
+        if (!app()->isLocal() || !$onThisMachine || !in_array(config('mail.default'), ['log', 'array'], true)) {
             return null;
         }
+        $user = $request->user();
 
         return URL::temporarySignedRoute('verification.verify', now()->addMinutes(60), [
             'id'   => $user->getKey(),

@@ -185,6 +185,11 @@ class EmailVerificationTest extends TestCase
         config(['mail.default' => 'log']);
         $this->get('/email/verify')->assertOk()->assertSee('Bấm vào đây để xác thực ngay');
 
+        // Mở qua link chia sẻ (tunnel): khách bên ngoài không thấy link
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.5'])->get('/email/verify')->assertDontSee('Bấm vào đây để xác thực ngay');
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])->get('http://abc.trycloudflare.com/email/verify')->assertDontSee('Bấm vào đây để xác thực ngay');
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1']);
+
         // Host thật (production) không bao giờ lộ link
         $this->app['env'] = 'production';
         $this->get('/email/verify')->assertOk()->assertDontSee('Bấm vào đây để xác thực ngay');

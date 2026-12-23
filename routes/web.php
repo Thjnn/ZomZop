@@ -74,6 +74,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/thanh-toan/{order}', [PaymentController::class, 'pay'])->whereNumber('order')->name('payment.pay');
     Route::get('/thanh-toan/{order}/thu', [PaymentController::class, 'demo'])->whereNumber('order')->name('payment.demo');
     Route::post('/thanh-toan/{order}/thu', [PaymentController::class, 'demoComplete'])->whereNumber('order')->name('payment.demo.complete');
+    // Thanh toán PayPal: bắt đầu → PayPal duyệt → return → redirect cancel
+    Route::get('/checkout/paypal/{orderCode}/start', [\App\Http\Controllers\PayPalController::class, 'start'])->name('paypal.start');
+    Route::get('/checkout/paypal/{orderCode}/return', [\App\Http\Controllers\PayPalController::class, 'capture'])->name('paypal.return');
+    Route::get('/checkout/paypal/{orderCode}/cancel', [\App\Http\Controllers\PayPalController::class, 'cancel'])->name('paypal.cancel');
 });
 
 // Cổng thanh toán gọi về: có chữ ký nên không cần đăng nhập; IPN là máy chủ cổng gọi nên bỏ CSRF (bootstrap/app.php)
