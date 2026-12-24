@@ -6,11 +6,7 @@
 <div class="flex items-center justify-center py-10 flex-1">
     <div class="w-full max-w-md bg-white rounded-2xl shadow-lg p-8">
         <h2 class="text-2xl font-bold text-gray-800 mb-2">Quên mật khẩu? 🔑</h2>
-        <p class="text-gray-500 text-sm mb-6">Nhập email tài khoản, ZomZop sẽ gửi link để bạn đặt mật khẩu mới.</p>
-
-        @if (session('success'))
-        <div class="bg-green-50 border border-green-300 text-green-700 rounded-lg px-4 py-3 mb-4 text-sm">{{ session('success') }}</div>
-        @endif
+        <p class="text-gray-500 text-sm mb-6">Nhập email tài khoản, ZomZop sẽ gửi mã 6 số để bạn đặt mật khẩu mới.</p>
 
         <form action="{{ route('password.email') }}" method="POST">
             @csrf
@@ -22,7 +18,7 @@
             @enderror
 
             <button type="submit" class="mt-6 w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-3 rounded-lg transition duration-200">
-                Gửi link đặt lại mật khẩu
+                Gửi mã xác thực
             </button>
         </form>
 

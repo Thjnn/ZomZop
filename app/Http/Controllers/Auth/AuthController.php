@@ -110,15 +110,15 @@ class AuthController extends Controller
             'is_active' => true,
         ]);
 
-        // Đăng nhập luôn, nhưng phải bấm link trong thư xác thực mới đặt hàng được
+        // Đăng nhập luôn, nhưng phải nhập mã OTP trong thư xác thực mới đặt hàng được
         Auth::login($user);
         $request->session()->regenerate();
 
         $sent = EmailVerificationController::sendTo($user);
 
         return redirect()->route('verification.notice')->with($sent ? 'success' : 'warning', $sent
-            ? 'Đăng ký thành công! Hãy mở email để xác thực tài khoản.'
-            : 'Đăng ký thành công nhưng chưa gửi được thư xác thực, bạn bấm "Gửi lại thư xác thực" nhé.');
+            ? 'Đăng ký thành công! Hãy mở email lấy mã xác thực.'
+            : 'Đăng ký thành công nhưng chưa gửi được thư xác thực, bạn bấm "Gửi lại mã" nhé.');
     }
 
     /**

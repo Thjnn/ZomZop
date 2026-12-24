@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\EmailOtp;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -43,6 +44,35 @@ class EmailVerificationController extends Controller
         ], absolute: false);
     }
 
+    /** Khách nhập mã OTP 6 số trong thư */
+    public function verifyCode(Request $request)
+    {
+        $user = $request->user();
+        if ($user->hasVerifiedEmail()) {
+            return redirect()->intended(route('home'));
+        }
+
+        $request->merge(['code' => EmailOtp::clean($request->code)]);
+        $request->validate(['code' => 'required|digits:6'], [
+            'code.required' => 'Vui lòng nhập mã xác thực.',
+            'code.digits'   => 'Mã xác thực gồm 6 chữ số.',
+        ]);
+
+        if ($error = EmailOtp::check($user->email, EmailOtp::VERIFY, $request->code)) {
+            return back()->withErrors(['code' => $error]);
+        }
+        $this->markVerified($user);
+
+        return redirect()->intended(route('home'))->with('success', 'Đã xác thực email thành công. Bạn có thể đặt hàng ngay!');
+    }
+
+    private function markVerified(User $user): void
+    {
+        if (!$user->hasVerifiedEmail() && $user->markEmailAsVerified()) {
+            event(new Verified($user));
+        }
+    }
+
     /**
      * Link trong thư (đã ký, hết hạn sau 60 phút). Không bắt đăng nhập: khách hay mở thư trên điện thoại.
      * hash = sha1(email) để link cũ hết tác dụng khi khách đổi email.
@@ -54,9 +84,7 @@ class EmailVerificationController extends Controller
             return redirect()->route('login')->withErrors(['email' => 'Link xác thực không hợp lệ hoặc email đã thay đổi. Vui lòng gửi lại thư.']);
         }
 
-        if (!$user->hasVerifiedEmail() && $user->markEmailAsVerified()) {
-            event(new Verified($user));
-        }
+        $this->markVerified($user);
 
         $message = 'Đã xác thực email thành công. Bạn có thể đặt hàng ngay!';
 
@@ -74,7 +102,7 @@ class EmailVerificationController extends Controller
         }
 
         return self::sendTo($user)
-            ? back()->with('success', 'Đã gửi lại thư xác thực, bạn kiểm tra hộp thư nhé.')
+            ? back()->with('success', 'Đã gửi mã mới, bạn kiểm tra hộp thư nhé. Mã cũ không còn dùng được.')
             : back()->withErrors(['email' => 'Chưa gửi được thư lúc này, bạn thử lại sau ít phút nhé.']);
     }
 

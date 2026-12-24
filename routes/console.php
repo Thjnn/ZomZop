@@ -5,6 +5,7 @@ use App\Models\Branch;
 use App\Models\User;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -89,3 +90,18 @@ Artisan::command('zomzop:manager {branch : ID hoặc một phần tên chi nhán
 
     return 0;
 })->purpose('Tạo tài khoản quản lý cho một chi nhánh');
+
+// Kiểm tra cấu hình MAIL_* bằng cách gửi một thư thử (cai-dat-email.bat gọi lệnh này trước khi ghi .env)
+Artisan::command('zomzop:test-mail {email : Địa chỉ nhận thư thử}', function () {
+    try {
+        Mail::raw('ZomZop đã gửi được email thật. Từ giờ mã OTP sẽ tới hộp thư của khách.', fn ($m) => $m
+            ->to($this->argument('email'))->subject('Thư thử từ ZomZop'));
+    } catch (Throwable $e) {
+        $this->error('Không gửi được thư: ' . Str::limit($e->getMessage(), 300));
+
+        return 1;
+    }
+    $this->info('Đã gửi thư thử tới ' . $this->argument('email') . ' (mailer: ' . config('mail.default') . ').');
+
+    return 0;
+})->purpose('Gửi thư thử để kiểm tra cấu hình email');

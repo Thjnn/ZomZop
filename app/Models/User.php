@@ -12,7 +12,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 
-// Khách đăng ký bằng mật khẩu phải bấm link trong thư mới được đặt hàng (middleware 'verified')
+// Khách đăng ký bằng mật khẩu phải nhập mã OTP (hoặc bấm link) trong thư mới được đặt hàng (middleware 'verified')
 class User extends Authenticatable implements MustVerifyEmail
 {
     use HasFactory, Notifiable, SoftDeletes;

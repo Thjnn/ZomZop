@@ -3,9 +3,9 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Support\EmailOtp;
 use App\Support\SavedCart;
 use Illuminate\Auth\Events\Login;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -50,15 +50,8 @@ class AppServiceProvider extends ServiceProvider
             'hash' => sha1($user->getEmailForVerification()),
         ], absolute: false)));
         VerifyEmail::toMailUsing(fn ($user, string $url) => (new MailMessage)
-            ->subject('Xác thực email tài khoản ZomZop')
-            ->view('emails.verify-email', ['url' => $url, 'user' => $user]));
-
-        // Thư quên mật khẩu: link theo APP_URL (không theo header Host) + giao diện tiếng Việt
-        ResetPassword::toMailUsing(fn ($user, string $token) => (new MailMessage)
-            ->subject('Đặt lại mật khẩu ZomZop')
-            ->view('emails.reset-password', ['user' => $user, 'url' => self::mailUrl(
-                route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()], false)
-            )]));
+            ->subject('Mã xác thực tài khoản ZomZop')
+            ->view('emails.verify-email', ['url' => $url, 'user' => $user, 'code' => EmailOtp::issue($user->email, EmailOtp::VERIFY)]));
 
         // Đăng nhập (mật khẩu, Google/Facebook, cookie "ghi nhớ") → lấy lại giỏ đã lưu
         Event::listen(Login::class, function (Login $event) {

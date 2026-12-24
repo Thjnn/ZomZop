@@ -19,9 +19,9 @@ Route::middleware('guest')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
     // Quên mật khẩu
     Route::get('/quen-mat-khau', [\App\Http\Controllers\Auth\PasswordResetController::class, 'showRequest'])->name('password.request');
-    Route::post('/quen-mat-khau', [\App\Http\Controllers\Auth\PasswordResetController::class, 'sendLink'])->middleware('throttle:5,1')->name('password.email');
-    Route::get('/dat-lai-mat-khau/{token}', [\App\Http\Controllers\Auth\PasswordResetController::class, 'showReset'])->name('password.reset');
-    Route::post('/dat-lai-mat-khau', [\App\Http\Controllers\Auth\PasswordResetController::class, 'reset'])->middleware('throttle:5,1')->name('password.update');
+    Route::post('/quen-mat-khau', [\App\Http\Controllers\Auth\PasswordResetController::class, 'sendCode'])->middleware('throttle:5,1')->name('password.email');
+    Route::get('/dat-lai-mat-khau', [\App\Http\Controllers\Auth\PasswordResetController::class, 'showReset'])->name('password.reset');
+    Route::post('/dat-lai-mat-khau', [\App\Http\Controllers\Auth\PasswordResetController::class, 'reset'])->middleware('throttle:10,1')->name('password.update');
     Route::get('/auth/{provider}', [\App\Http\Controllers\Auth\SocialAuthController::class, 'redirect'])
         ->whereIn('provider', ['google', 'facebook'])->name('social.redirect');
     Route::get('/auth/{provider}/callback', [\App\Http\Controllers\Auth\SocialAuthController::class, 'callback'])
@@ -38,6 +38,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/email/verify', [\App\Http\Controllers\Auth\EmailVerificationController::class, 'notice'])->name('verification.notice');
     Route::post('/email/verification-notification', [\App\Http\Controllers\Auth\EmailVerificationController::class, 'send'])
         ->middleware('throttle:3,1')->name('verification.send');
+    Route::post('/email/verify', [\App\Http\Controllers\Auth\EmailVerificationController::class, 'verifyCode'])
+        ->middleware('throttle:15,1')->name('verification.code');
 });
 // Link trong thư: không bắt đăng nhập (khách hay mở thư trên điện thoại), link đã ký và hết hạn sau 60 phút
 Route::get('/email/verify/{id}/{hash}', [\App\Http\Controllers\Auth\EmailVerificationController::class, 'verify'])
@@ -70,7 +72,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/favorites/ids', [FavoriteController::class, 'ids'])->name('favorites.ids');
     Route::get('/favorites', [FavoriteController::class, 'index'])->name('favorites.index');
 
-    // Đặt hàng cần email đã xác thực (tài khoản đăng ký bằng mật khẩu phải bấm link trong thư trước)
+    // Đặt hàng cần email đã xác thực (tài khoản đăng ký bằng mật khẩu phải nhập mã OTP trong thư trước)
     Route::get('/checkout', [CheckoutController::class, 'index'])->middleware('verified')->name('checkout.index');
     Route::post('/checkout/store', [CheckoutController::class, 'store'])->middleware('verified')->name('checkout.store');
     Route::get('/order/{orderCode}', [CheckoutController::class, 'success'])->name('order.success');

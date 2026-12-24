@@ -46,6 +46,74 @@ class EmailVerificationTest extends TestCase
         $this->get(route('verification.notice'))->assertOk()->assertSee('moi@gmail.com');
     }
 
+    /** Mã trong thư mới nhất (mỗi lần dựng thư là một mã mới, giống lúc gửi thật) */
+    private function newCode(User $user): string
+    {
+        return (new VerifyEmail)->toMail($user)->viewData['code'];
+    }
+
+    private function wrong(string $code): string
+    {
+        return $code === '111111' ? '222222' : '111111';
+    }
+
+    public function test_real_mail_contains_code_that_verifies_account(): void
+    {
+        $this->register(); // không fake: thư đi qua mailer "array"
+        $user = User::where('email', 'moi@gmail.com')->first();
+        $html = app('mailer')->getSymfonyTransport()->messages()->last()->getOriginalMessage()->getHtmlBody();
+        $this->assertSame(1, preg_match('/>(\d{6})</', $html, $m));
+
+        $this->post(route('verification.code'), ['code' => substr($m[1], 0, 3) . ' ' . substr($m[1], 3)])
+            ->assertRedirect(route('home'))->assertSessionHasNoErrors();
+        $this->assertNotNull($user->fresh()->email_verified_at);
+    }
+
+    public function test_wrong_expired_and_replaced_codes_are_rejected(): void
+    {
+        $user = User::factory()->unverified()->create(['role' => 'customer', 'is_active' => true]);
+        $this->actingAs($user);
+        $old = $this->newCode($user);
+
+        $this->post(route('verification.code'), ['code' => 'abc'])->assertSessionHasErrors('code');
+        $this->post(route('verification.code'), ['code' => $this->wrong($old)])->assertSessionHasErrors('code');
+
+        do { $new = $this->newCode($user); } while ($new === $old);
+        $this->post(route('verification.code'), ['code' => $old])->assertSessionHasErrors('code');
+
+        $this->travel(11)->minutes();
+        $this->post(route('verification.code'), ['code' => $new])->assertSessionHasErrors('code');
+        $this->assertNull($user->fresh()->email_verified_at);
+    }
+
+    public function test_code_stops_working_after_changing_email(): void
+    {
+        $user = User::factory()->unverified()->create(['role' => 'customer', 'is_active' => true]);
+        $code = $this->newCode($user);
+        $user->update(['email' => 'nguoi-khac@gmail.com']);
+
+        $this->actingAs($user)->post(route('verification.code'), ['code' => $code])->assertSessionHasErrors('code');
+        $this->assertNull($user->fresh()->email_verified_at);
+    }
+
+    /** Sai 5 lần thì khoá 10 phút, xin mã mới cũng không mở khoá sớm */
+    public function test_too_many_wrong_codes_locks_even_after_resend(): void
+    {
+        $user = User::factory()->unverified()->create(['role' => 'customer', 'is_active' => true]);
+        $this->actingAs($user);
+        $code = $this->newCode($user);
+        for ($i = 0; $i < 5; $i++) {
+            $this->post(route('verification.code'), ['code' => $this->wrong($code)]);
+        }
+
+        $this->post(route('verification.code'), ['code' => $this->newCode($user)])->assertSessionHasErrors('code');
+        $this->assertNull($user->fresh()->email_verified_at);
+
+        $this->travel(11)->minutes();
+        $this->post(route('verification.code'), ['code' => $this->newCode($user)])->assertSessionHasNoErrors();
+        $this->assertNotNull($user->fresh()->email_verified_at);
+    }
+
     public function test_unverified_customer_cannot_checkout(): void
     {
         Notification::fake();

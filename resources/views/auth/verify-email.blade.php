@@ -12,8 +12,8 @@
         </div>
         <h2 class="text-2xl font-bold text-gray-800 mb-2">Xác thực email của bạn</h2>
         <p class="text-gray-500 text-sm mb-5">
-            ZomZop đã gửi một thư tới <strong class="text-gray-700">{{ auth()->user()->email }}</strong>.
-            Mở thư và bấm <strong>Xác thực email</strong> để hoàn tất đăng ký. Sau khi xác thực, bạn mới đặt hàng được.
+            ZomZop đã gửi mã xác thực 6 số tới <strong class="text-gray-700">{{ auth()->user()->email }}</strong>.
+            Nhập mã để hoàn tất. Sau khi xác thực, bạn mới đặt hàng được.
         </p>
 
         @if (session('success'))
@@ -29,15 +29,26 @@
         @if ($devLink)
         {{-- Chỉ hiện trên máy dev (thư ghi vào log, không gửi thật) --}}
         <div class="bg-sky-50 border border-sky-300 text-sky-800 rounded-lg px-4 py-3 mb-4 text-sm text-left">
-            Máy đang chạy thử (MAIL_MAILER=log) nên thư không được gửi thật.
+            Máy đang chạy thử (MAIL_MAILER=log) nên thư không được gửi thật, mã nằm trong <code>storage/logs/laravel.log</code>.
             <a href="{{ $devLink }}" class="font-semibold underline">Bấm vào đây để xác thực ngay</a>.
         </div>
         @endif
 
+        <form action="{{ route('verification.code') }}" method="POST" class="mb-3">
+            @csrf
+            <input type="text" name="code" required autofocus inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7"
+                   placeholder="000000" aria-label="Mã xác thực 6 số" title="Mã gồm 6 chữ số"
+                   class="w-full text-center text-3xl font-bold tracking-[0.4em] text-gray-800 placeholder:text-gray-200 border border-gray-300 rounded-lg py-3 mb-3 focus:outline-none focus:ring-2 focus:ring-red-400">
+            <button type="submit" class="w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-3 rounded-lg transition duration-200">
+                Xác nhận
+            </button>
+        </form>
+        <p class="text-xs text-gray-400 mb-3">Mã có hiệu lực trong {{ \App\Support\EmailOtp::MINUTES }} phút.</p>
+
         <form action="{{ route('verification.send') }}" method="POST" class="mb-3">
             @csrf
-            <button type="submit" class="w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-3 rounded-lg transition duration-200">
-                Gửi lại thư xác thực
+            <button type="submit" class="w-full border border-gray-300 text-gray-600 hover:bg-gray-50 font-semibold py-3 rounded-lg transition duration-200">
+                Gửi lại mã
             </button>
         </form>
         <p class="text-xs text-gray-400 mb-4">Không thấy thư? Hãy xem cả mục Spam / Quảng cáo. Sai email thì sửa ở <a href="{{ route('account.profile') }}" class="text-red-500 hover:underline">Hồ sơ của tôi</a>.</p>

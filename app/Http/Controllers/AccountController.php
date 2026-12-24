@@ -70,7 +70,7 @@ class AccountController extends Controller
         if ($emailChanged) {
             \App\Http\Controllers\Auth\EmailVerificationController::sendTo($user);
 
-            return redirect()->route('verification.notice')->with('success', 'Đã lưu thông tin. Hãy mở email mới để xác thực.');
+            return redirect()->route('verification.notice')->with('success', 'Đã lưu thông tin. Hãy mở email mới lấy mã xác thực.');
         }
 
         return back()->with('success', 'Đã lưu thông tin cá nhân.');
