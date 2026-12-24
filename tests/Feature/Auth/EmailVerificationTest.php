@@ -96,6 +96,18 @@ class EmailVerificationTest extends TestCase
         $this->assertNull($user->fresh()->email_verified_at);
     }
 
+    /** Đổi email chen giữa lúc kiểm mã và lúc lưu: email mới không được xác thực ké */
+    public function test_email_changed_during_verification_is_not_verified(): void
+    {
+        $user = User::factory()->unverified()->create(['role' => 'customer', 'is_active' => true]);
+        $code = $this->newCode($user);
+        $this->actingAs($user); // giữ bản cũ của tài khoản như request đang chạy dở
+        User::whereKey($user->id)->update(['email' => 'nan-nhan@gmail.com']);
+
+        $this->post(route('verification.code'), ['code' => $code])->assertSessionHasErrors('code');
+        $this->assertNull(User::find($user->id)->email_verified_at);
+    }
+
     /** Sai 5 lần thì khoá 10 phút, xin mã mới cũng không mở khoá sớm */
     public function test_too_many_wrong_codes_locks_even_after_resend(): void
     {

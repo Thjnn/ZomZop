@@ -61,16 +61,28 @@ class EmailVerificationController extends Controller
         if ($error = EmailOtp::check($user->email, EmailOtp::VERIFY, $request->code)) {
             return back()->withErrors(['code' => $error]);
         }
-        $this->markVerified($user);
+        if (!$this->markVerified($user)) {
+            return back()->withErrors(['code' => 'Email tài khoản vừa thay đổi. Hãy dùng mã gửi tới email mới.']);
+        }
 
         return redirect()->intended(route('home'))->with('success', 'Đã xác thực email thành công. Bạn có thể đặt hàng ngay!');
     }
 
-    private function markVerified(User $user): void
+    /**
+     * Chỉ đánh dấu khi email trong DB vẫn là email vừa kiểm tra: khách gửi "đổi email" cùng lúc với "nhập mã"
+     * thì email mới (có thể của người khác) không được xác thực ké. Trả false khi email đã đổi.
+     */
+    private function markVerified(User $user): bool
     {
-        if (!$user->hasVerifiedEmail() && $user->markEmailAsVerified()) {
+        $email   = $user->email;
+        $updated = User::whereKey($user->id)->where('email', $email)->whereNull('email_verified_at')
+            ->update(['email_verified_at' => now()]);
+        $user->refresh();
+        if ($updated) {
             event(new Verified($user));
         }
+
+        return $user->email === $email && $user->hasVerifiedEmail();
     }
 
     /**
@@ -84,7 +96,9 @@ class EmailVerificationController extends Controller
             return redirect()->route('login')->withErrors(['email' => 'Link xác thực không hợp lệ hoặc email đã thay đổi. Vui lòng gửi lại thư.']);
         }
 
-        $this->markVerified($user);
+        if (!$this->markVerified($user)) {
+            return redirect()->route('login')->withErrors(['email' => 'Email tài khoản vừa thay đổi. Hãy dùng thư gửi tới email mới.']);
+        }
 
         $message = 'Đã xác thực email thành công. Bạn có thể đặt hàng ngay!';
 

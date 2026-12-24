@@ -31,9 +31,11 @@ class PasswordResetController extends Controller
             'email.email'    => 'Email không đúng định dạng.',
         ]);
 
-        // Mỗi email tối đa 1 thư/phút, để không ai dùng web làm ngập hộp thư người khác
-        RateLimiter::attempt('password-otp-mail:' . sha1(strtolower($data['email'])), 1, function () use ($data) {
-            if (!$user = User::where('email', $data['email'])->first()) {
+        // Mỗi email tối đa 1 thư/phút, để không ai dùng web làm ngập hộp thư người khác. Đếm theo email lưu trong DB:
+        // MySQL so sánh bỏ dấu ("án@" khớp "an@") nên đếm theo chữ khách gõ thì đổi dấu là lách được
+        $user = User::where('email', $data['email'])->first();
+        RateLimiter::attempt('password-otp-mail:' . sha1(strtolower($user->email ?? $data['email'])), 1, function () use ($user) {
+            if (!$user) {
                 return;
             }
             try {
