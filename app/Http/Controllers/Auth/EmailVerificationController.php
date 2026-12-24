@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\EmailOtp;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
 use Throwable;
@@ -74,15 +75,18 @@ class EmailVerificationController extends Controller
      */
     private function markVerified(User $user): bool
     {
-        $email   = $user->email;
-        $updated = User::whereKey($user->id)->where('email', $email)->whereNull('email_verified_at')
-            ->update(['email_verified_at' => now()]);
-        $user->refresh();
-        if ($updated) {
-            event(new Verified($user));
-        }
+        return DB::transaction(function () use ($user) {
+            // So email bằng PHP sau khi khoá dòng, không so trong SQL: MySQL coi "án@" và "an@" là một
+            $fresh = User::whereKey($user->id)->lockForUpdate()->first();
+            if (!$fresh || $fresh->email !== $user->email) {
+                return false;
+            }
+            if (!$fresh->hasVerifiedEmail() && $fresh->markEmailAsVerified()) {
+                event(new Verified($fresh));
+            }
 
-        return $user->email === $email && $user->hasVerifiedEmail();
+            return true;
+        });
     }
 
     /**
