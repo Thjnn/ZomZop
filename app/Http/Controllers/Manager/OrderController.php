@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Services\OrderStatusService;
 use App\Support\ExcelReport;
 use App\Support\OrderMails;
+use App\Support\PaymentMethods;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -147,7 +148,7 @@ class OrderController extends ManagerController
     {
         $this->ensureSameBranch($order);
 
-        if ($order->payment_method !== 'bank' || $order->status === 'cancelled') {
+        if (!PaymentMethods::paidByTransfer($order) || $order->status === 'cancelled') {
             return back()->withErrors(['status' => 'Chỉ xác nhận tiền cho đơn chuyển khoản chưa huỷ.']);
         }
 

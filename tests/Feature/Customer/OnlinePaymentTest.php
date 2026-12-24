@@ -65,9 +65,13 @@ class OnlinePaymentTest extends TestCase
         return $d + ['signature' => hash_hmac('sha256', $raw, self::MOMO_SECRET)];
     }
 
-    public function test_momo_and_vnpay_hidden_without_keys_or_demo(): void
+    private function bankAccount(): void
     {
-        config(['services.payment_demo' => false]);
+        config(['services.bank' => ['id' => 'bidv', 'name' => 'BIDV', 'account' => '0123456789', 'holder' => 'ZOMZOP']]);
+    }
+
+    public function test_momo_and_vnpay_hidden_without_keys_or_bank_account(): void
+    {
         $this->assertNotContains('momo', PaymentMethods::enabled());
         $this->assertNotContains('vnpay', PaymentMethods::enabled());
 
@@ -75,9 +79,10 @@ class OnlinePaymentTest extends TestCase
         $this->assertContains('vnpay', PaymentMethods::enabled());
     }
 
-    public function test_checkout_shows_four_methods_in_demo_mode(): void
+    public function test_checkout_shows_every_configured_method(): void
     {
-        config(['services.payment_demo' => true, 'services.bank.account' => '123']);
+        $this->momoKeys();
+        $this->bankAccount();
         $branch = $this->makeBranch();
         $item   = $this->makeMenuItem();
         $cart   = ['branch_id' => $branch->id, 'items' => [['id' => $item->id, 'name' => $item->name, 'price' => 50000, 'quantity' => 1, 'image' => '']]];
@@ -87,47 +92,89 @@ class OnlinePaymentTest extends TestCase
             ->assertSee('value="momo"', false)->assertSee('value="vnpay"', false);
     }
 
-    public function test_demo_payment_flow(): void
+    public function test_vnpay_qr_flow_waits_for_manager_confirmation(): void
     {
-        config(['services.payment_demo' => true]);
-        $customer = $this->makeUser('customer');
+        $this->bankAccount();
+        $this->checkout($this->makeUser('customer'), 'vnpay')->assertRedirect(route('payment.pay', $order = Order::sole()));
+        $this->get(route('payment.pay', $order))->assertRedirect(route('payment.qr', $order));
+        $this->get(route('payment.qr', $order))->assertOk()
+            ->assertSee('Quét mã để thanh toán')->assertSee('0123456789')->assertSee('100.000đ')
+            ->assertSee(PaymentMethods::transferNote($order))->assertSee('img.vietqr.io/image/bidv-0123456789', false);
 
-        $order = null;
-        $this->checkout($customer, 'momo')->assertRedirect(route('payment.pay', $order = Order::sole()));
-        $this->get(route('payment.pay', $order))->assertRedirect(route('payment.demo', $order));
-        $this->get(route('payment.demo', $order))->assertOk()->assertSee('Chế độ thanh toán thử');
-
-        // Huỷ → vẫn chưa trả, trang đơn có nút thanh toán lại
-        $this->post(route('payment.demo.complete', $order), ['result' => 'cancel'])->assertSessionHasErrors('payment');
+        // Khách báo đã chuyển → vẫn CHƯA trả cho tới khi quản lý xác nhận
+        $this->post(route('payment.qr.report', $order))->assertRedirect(route('order.success', $order->order_code));
+        $this->assertNotNull($order->fresh()->payment_reported_at);
         $this->assertSame('unpaid', $order->fresh()->payment_status);
-        $this->get(route('order.success', $order->order_code))->assertSee('Thanh toán ngay');
+        $this->get(route('order.success', $order->order_code))->assertSee('Bạn đã báo chuyển khoản')->assertDontSee('Thanh toán ngay');
 
-        $this->post(route('payment.demo.complete', $order), ['result' => 'success'])
-            ->assertRedirect(route('order.success', $order->order_code));
+        $manager = $this->makeUser('manager', $order->branch);
+        $this->actingAs($manager)->get(route('manager.orders.show', $order))->assertSee('Khách báo đã chuyển');
+        $this->actingAs($manager)->patch(route('manager.orders.paid', $order))->assertSessionHasNoErrors();
         $this->assertSame('paid', $order->fresh()->payment_status);
-        $this->get(route('orders.show', $order))->assertSee('Đã thanh toán qua Ví MoMo');
     }
 
-    public function test_other_customer_cannot_pay_or_demo_my_order(): void
+    public function test_qr_order_can_switch_method_until_reported(): void
     {
-        config(['services.payment_demo' => true]);
+        $this->bankAccount();
         $this->checkout($this->makeUser('customer'), 'vnpay');
         $order = Order::sole();
 
-        $other = $this->makeUser('customer');
-        $this->actingAs($other)->get(route('payment.pay', $order))->assertNotFound();
-        $this->actingAs($other)->post(route('payment.demo.complete', $order), ['result' => 'success'])->assertNotFound();
-        $this->assertSame('unpaid', $order->fresh()->payment_status);
+        $this->post(route('payment.change', $order), ['payment_method' => 'momo'])->assertSessionHasErrors('payment_method'); // chưa có khoá
+        $this->post(route('payment.change', $order), ['payment_method' => 'cash'])->assertRedirect(route('order.success', $order->order_code));
+        $this->assertSame('cash', $order->fresh()->payment_method);
+
+        $order->refresh()->update(['payment_method' => 'vnpay', 'payment_reported_at' => now()]);
+        $this->post(route('payment.change', $order), ['payment_method' => 'cash'])->assertSessionHas('error');
+        $this->assertSame('vnpay', $order->fresh()->payment_method);
     }
 
-    public function test_demo_disabled_when_real_keys_exist(): void
+    public function test_momo_order_cannot_switch_method(): void
     {
-        config(['services.payment_demo' => true]);
+        $this->momoKeys();
+        $this->checkout($this->makeUser('customer'), 'momo');
+        $order = Order::sole();
+
+        // Giao dịch MoMo có thể đã mở: đổi sang tiền mặt thì tiền MoMo về sau sẽ không ghi nhận được
+        $this->post(route('payment.change', $order), ['payment_method' => 'cash'])->assertSessionHas('error');
+        $this->assertSame('momo', $order->fresh()->payment_method);
+    }
+
+    public function test_momo_on_phone_opens_app(): void
+    {
+        $this->momoKeys();
+        Http::fake(['test-payment.momo.vn/*' => Http::response(['resultCode' => 0, 'payUrl' => 'https://test-payment.momo.vn/pay/abc', 'deeplink' => 'momo://app?action=payWithApp&sid=XYZ'])]);
+        $this->checkout($this->makeUser('customer'), 'momo');
+        $order = Order::sole();
+
+        $this->withHeader('User-Agent', 'Mozilla/5.0 (Linux; Android 14) Mobile')->get(route('payment.pay', $order))->assertOk()
+            ->assertSee('momo://app?action=payWithApp&amp;sid=XYZ', false)->assertSee('https://test-payment.momo.vn/pay/abc', false);
+        $this->withHeader('User-Agent', 'Mozilla/5.0 (Windows NT 10.0)')->get(route('payment.pay', $order))
+            ->assertRedirect('https://test-payment.momo.vn/pay/abc');
+    }
+
+    public function test_other_customer_cannot_touch_my_order(): void
+    {
+        $this->bankAccount();
+        $this->checkout($this->makeUser('customer'), 'vnpay');
+        $order = Order::sole();
+
+        $this->actingAs($this->makeUser('customer'));
+        $this->get(route('payment.pay', $order))->assertNotFound();
+        $this->get(route('payment.qr', $order))->assertNotFound();
+        $this->post(route('payment.qr.report', $order))->assertNotFound();
+        $this->post(route('payment.change', $order), ['payment_method' => 'cash'])->assertNotFound();
+        $this->assertNull($order->fresh()->payment_reported_at);
+    }
+
+    public function test_vnpay_uses_real_gateway_when_keys_exist(): void
+    {
+        $this->bankAccount();
         $this->vnpayKeys();
         $this->checkout($customer = $this->makeUser('customer'), 'vnpay');
         $order = Order::sole();
 
-        $this->post(route('payment.demo.complete', $order), ['result' => 'success'])->assertNotFound();
+        $this->post(route('payment.qr.report', $order))->assertSessionHas('error');
+        $this->assertNull($order->fresh()->payment_reported_at);
 
         $res = $this->get(route('payment.pay', $order));
         $url = $res->headers->get('Location');

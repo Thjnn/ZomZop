@@ -13,7 +13,9 @@ use RuntimeException;
  * Thanh toán online qua MoMo / VNPay.
  *
  * - Có khoá trong .env (VNPAY_*, MOMO_*) → chuyển khách sang cổng thật (sandbox hoặc production).
- * - Chưa có khoá mà bật services.payment_demo → trang thanh toán thử của ZomZop (không trừ tiền), để demo luồng.
+ * - VNPay chưa có khoá mà có tài khoản ngân hàng (BANK_*) → trang quét mã QR của ZomZop,
+ *   quản lý xác nhận khi tiền về (không tự đánh dấu đã trả vì không có cổng nào báo kết quả).
+ * - Không có gì cả → ẩn phương thức.
  *
  * Mã giao dịch gửi cổng = "{id đơn}T{unix time}": mỗi lần bấm thanh toán lại là một mã mới
  * (cổng không nhận trùng mã), đọc lại id đơn bằng (int).
@@ -31,16 +33,16 @@ class PaymentGateway
         };
     }
 
-    /** Phương thức này đang chạy bằng trang thanh toán thử */
-    public static function isDemo(string $method): bool
+    /** VNPay đang chạy bằng trang quét mã QR ngân hàng (chưa có khoá cổng) */
+    public static function usesQr(string $method): bool
     {
-        return in_array($method, self::ONLINE, true) && !self::configured($method) && config('services.payment_demo');
+        return $method === 'vnpay' && !self::configured($method) && filled(config('services.bank.account'));
     }
 
-    /** Khách chọn được phương thức này ở checkout (có cổng thật hoặc đang demo) */
+    /** Khách chọn được phương thức này ở checkout */
     public static function available(string $method): bool
     {
-        return self::configured($method) || self::isDemo($method);
+        return self::configured($method) || self::usesQr($method);
     }
 
     /** Đơn còn chờ trả tiền online (chưa trả, chưa huỷ) */
@@ -53,11 +55,11 @@ class PaymentGateway
     /** Link chuyển khách sang trang thanh toán */
     public function checkoutUrl(Order $order, string $ip): string
     {
-        if (self::isDemo($order->payment_method)) {
-            return route('payment.demo', $order);
+        if (self::usesQr($order->payment_method)) {
+            return route('payment.qr', $order);
         }
 
-        return $order->payment_method === 'vnpay' ? $this->vnpayUrl($order, $ip) : $this->momoUrl($order);
+        return $order->payment_method === 'vnpay' ? $this->vnpayUrl($order, $ip) : $this->momoLinks($order)['payUrl'];
     }
 
     /**
@@ -152,7 +154,11 @@ class PaymentGateway
 
     // ── MoMo (captureWallet v2) ──
 
-    private function momoUrl(Order $order): string
+    /**
+     * Tạo giao dịch MoMo. payUrl = trang thanh toán của MoMo (có mã QR), deeplink = mở thẳng app MoMo trên điện thoại
+     * (null khi MoMo không trả về).
+     */
+    public function momoLinks(Order $order): array
     {
         $c    = config('services.momo');
         $body = [
@@ -179,7 +185,12 @@ class PaymentGateway
             throw new RuntimeException((string) ($res->json('message') ?: 'MoMo không phản hồi'));
         }
 
-        return $res->json('payUrl');
+        $deeplink = (string) $res->json('deeplink');
+
+        return [
+            'payUrl'   => $res->json('payUrl'),
+            'deeplink' => str_starts_with($deeplink, 'momo') ? $deeplink : null,
+        ];
     }
 
     private function verifyMomo(array $data): ?array

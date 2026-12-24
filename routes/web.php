@@ -75,10 +75,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/checkout/store', [CheckoutController::class, 'store'])->middleware('verified')->name('checkout.store');
     Route::get('/order/{orderCode}', [CheckoutController::class, 'success'])->name('order.success');
 
-    // Thanh toán online MoMo / VNPay (chưa có khoá cổng thì /thu là trang thanh toán thử)
+    // Thanh toán online MoMo / VNPay (VNPay chưa có khoá cổng thì /qr là trang quét mã ngân hàng)
     Route::get('/thanh-toan/{order}', [PaymentController::class, 'pay'])->whereNumber('order')->name('payment.pay');
-    Route::get('/thanh-toan/{order}/thu', [PaymentController::class, 'demo'])->whereNumber('order')->name('payment.demo');
-    Route::post('/thanh-toan/{order}/thu', [PaymentController::class, 'demoComplete'])->whereNumber('order')->name('payment.demo.complete');
+    Route::get('/thanh-toan/{order}/qr', [PaymentController::class, 'qr'])->whereNumber('order')->name('payment.qr');
+    Route::post('/thanh-toan/{order}/qr', [PaymentController::class, 'qrReport'])->whereNumber('order')->name('payment.qr.report');
+    Route::post('/thanh-toan/{order}/doi-phuong-thuc', [PaymentController::class, 'changeMethod'])->whereNumber('order')->name('payment.change');
     // Thanh toán PayPal: bắt đầu → PayPal duyệt → return → redirect cancel
     Route::get('/checkout/paypal/{orderCode}/start', [\App\Http\Controllers\PayPalController::class, 'start'])->name('paypal.start');
     Route::get('/checkout/paypal/{orderCode}/return', [\App\Http\Controllers\PayPalController::class, 'capture'])->name('paypal.return');

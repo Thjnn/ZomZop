@@ -58,9 +58,6 @@ return [
         'endpoint'     => env('MOMO_ENDPOINT', 'https://test-payment.momo.vn/v2/gateway/api/create'),
     ],
 
-    // Chưa có khoá MoMo/VNPay thì dùng trang thanh toán thử để demo luồng. Mặc định chỉ bật trên máy dev (APP_ENV=local)
-    'payment_demo' => (bool) env('PAYMENT_DEMO', env('APP_ENV') === 'local'),
-
     // PayPal (REST Orders v2). Để trống CLIENT_ID/SECRET = tắt phương thức PayPal.
     // PayPal không nhận VND: đơn được quy đổi sang USD theo VND_PER_USD (chỉ để thanh toán thử).
     'paypal' => [

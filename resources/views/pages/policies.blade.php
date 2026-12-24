@@ -9,8 +9,11 @@
     $notes   = [
         'cash'  => 'Trả tiền mặt khi nhận món tại quầy hoặc khi shipper giao tới.',
         'bank'  => 'Sau khi đặt, quét mã VietQR bằng app ngân hàng; nội dung chuyển khoản là mã đơn. Đơn được xác nhận khi cửa hàng nhận được tiền.',
-        'momo'  => 'Thanh toán qua ví MoMo.',
-        'vnpay' => 'Thanh toán qua cổng VNPay (thẻ ATM, thẻ quốc tế, QR).',
+        'momo'  => 'Trên điện thoại sẽ mở app MoMo; trên máy tính quét mã QR ở trang MoMo.',
+        'vnpay' => \App\Services\PaymentGateway::usesQr('vnpay')
+            ? 'Quét mã QR bằng app ngân hàng; đơn được xác nhận khi cửa hàng nhận được tiền.'
+            : 'Thanh toán qua cổng VNPay (thẻ ATM, thẻ quốc tế, QR).',
+        'paypal' => 'Thanh toán trên trang PayPal, số tiền được quy đổi sang USD.',
     ];
     $card    = 'rounded-2xl bg-white border border-slate-100 shadow-sm p-6 scroll-mt-24';
 @endphp

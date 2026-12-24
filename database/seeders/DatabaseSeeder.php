@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             MenuItemImageSeeder::class,         // 8. cần menu_item_id
             MenuItemToppingSeeder::class,       // 8b. topping theo món (cần menu_item_id)
             CouponSeeder::class,                // 9. coupons (không phụ thuộc gì)
+            CustomerCouponSeeder::class,        // 9b. mã freeship / hỏa tốc / giảm món còn hạn
             BannerSeeder::class,                // 10. banners (không phụ thuộc gì)
             SettingSeeder::class,               // 11. độc lập
             AttendanceSeeder::class,            // 12. cần user_id + branch_id + shift_id

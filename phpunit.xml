@@ -32,5 +32,14 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- Khoá thanh toán trong .env của máy dev không được lọt vào test; test nào cần thì tự config() -->
+        <env name="BANK_ACCOUNT_NUMBER" value="" force="true"/>
+        <env name="VNPAY_TMN_CODE" value="" force="true"/>
+        <env name="VNPAY_HASH_SECRET" value="" force="true"/>
+        <env name="MOMO_PARTNER_CODE" value="" force="true"/>
+        <env name="MOMO_ACCESS_KEY" value="" force="true"/>
+        <env name="MOMO_SECRET_KEY" value="" force="true"/>
+        <env name="PAYPAL_CLIENT_ID" value="" force="true"/>
+        <env name="PAYPAL_SECRET" value="" force="true"/>
     </php>
 </phpunit>

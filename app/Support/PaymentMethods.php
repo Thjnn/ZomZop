@@ -32,18 +32,38 @@ class PaymentMethods
 
     /**
      * Các phương thức admin đang bật (chưa cài đặt gì = bật hết).
-     * Chuyển khoản cần số tài khoản trong .env; MoMo/VNPay cần khoá cổng (hoặc đang chạy trang thanh toán thử);
+     * Chuyển khoản cần số tài khoản trong .env; MoMo cần khoá cổng; VNPay cần khoá cổng hoặc số tài khoản (quét QR);
      * PayPal cần Client ID/Secret.
      */
     public static function enabled(): array
     {
         return array_values(array_filter(
             array_keys(self::LABELS),
-            fn ($key) => (string) Setting::get("payment_{$key}", '1') === '1' && self::ready($key)
+            fn ($key) => self::switchedOn($key) && self::ready($key)
         ));
     }
 
-    private static function ready(string $key): bool
+    /** Admin có bật phương thức này không (chưa xét cấu hình trong .env) */
+    public static function switchedOn(string $key): bool
+    {
+        return (string) Setting::get("payment_{$key}", '1') === '1';
+    }
+
+    /** Gợi ý ngắn dưới lựa chọn; VNPay chưa có khoá cổng thì khách quét mã QR ngân hàng */
+    public static function hint(string $key): string
+    {
+        return PaymentGateway::usesQr($key) ? 'Quét mã QR bằng app ngân hàng bất kỳ' : self::HINTS[$key];
+    }
+
+    /** Đơn trả bằng chuyển khoản vào tài khoản cửa hàng → quản lý tự xác nhận tiền về (không có cổng báo) */
+    public static function paidByTransfer(Order $order): bool
+    {
+        return $order->payment_method === 'bank'
+            || ($order->payment_method === 'vnpay' && ($order->payment_reported_at || PaymentGateway::usesQr('vnpay')));
+    }
+
+    /** Phương thức đã đủ cấu hình trong .env chưa */
+    public static function ready(string $key): bool
     {
         return match ($key) {
             'bank'          => (bool) config('services.bank.account'),

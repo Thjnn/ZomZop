@@ -8,6 +8,8 @@
         <p class="text-green-700 font-semibold">✓ Đã thanh toán qua {{ \App\Support\PaymentMethods::label($order->payment_method) }}.</p>
     @elseif ($order->status === 'cancelled')
         <p class="text-slate-500 text-sm">Đơn đã huỷ, không cần thanh toán.</p>
+    @elseif ($order->payment_reported_at)
+        <p class="text-sm text-amber-700 bg-amber-50 rounded-xl p-3">Bạn đã báo chuyển khoản lúc {{ $order->payment_reported_at->format('H:i d/m/Y') }}. Đơn sẽ chuyển sang "Đã thanh toán" khi cửa hàng xác nhận nhận được tiền.</p>
     @else
         <p class="text-sm text-slate-600">Đơn đang <strong>chờ thanh toán</strong> qua {{ \App\Support\PaymentMethods::label($order->payment_method) }}.</p>
         <a href="{{ route('payment.pay', $order) }}"

@@ -23,10 +23,11 @@
             <legend class="font-semibold mb-1">Phương thức thanh toán cho khách</legend>
             @foreach ($payments as $key => $label)
                 <label class="flex items-center gap-2">
-                    <input type="checkbox" name="payment_{{ $key }}" value="1" @checked(old("payment_{$key}", in_array($key, $enabled, true))) class="accent-red-500"> {{ $label }}
+                    <input type="checkbox" name="payment_{{ $key }}" value="1" @checked(old("payment_{$key}", \App\Support\PaymentMethods::switchedOn($key))) class="accent-red-500"> {{ $label }}
+                    @unless (\App\Support\PaymentMethods::ready($key))<span class="text-xs text-amber-600">(chưa cấu hình trong .env nên khách chưa thấy)</span>@endunless
                 </label>
             @endforeach
-            <p class="text-xs text-slate-400">Chuyển khoản hiện mã VietQR theo tài khoản trong .env (BANK_*), quản lý tự xác nhận khi nhận tiền. PayPal cần PAYPAL_CLIENT_ID / PAYPAL_SECRET trong .env. MoMo/VNPay cần khoá MOMO_* / VNPAY_* (máy dev chưa có khoá thì dùng trang thanh toán thử).</p>
+            <p class="text-xs text-slate-400">Chuyển khoản hiện mã VietQR theo tài khoản trong .env (BANK_*), quản lý tự xác nhận khi nhận tiền. PayPal cần PAYPAL_CLIENT_ID / PAYPAL_SECRET trong .env. MoMo cần khoá MOMO_*. VNPay cần khoá VNPAY_*, chưa có khoá thì dùng trang quét QR theo tài khoản BANK_*.</p>
         </fieldset>
 
         <button class="justify-self-start px-4 py-2 rounded-lg bg-red-500 hover:bg-red-600 text-white font-semibold cursor-pointer">Lưu cài đặt</button>

@@ -29,7 +29,6 @@ class SettingController extends AdminController
             'fields'   => self::FIELDS,
             'values'   => $values,
             'payments' => PaymentMethods::LABELS,
-            'enabled'  => PaymentMethods::enabled(),
         ]);
     }
 
@@ -48,8 +47,8 @@ class SettingController extends AdminController
         );
 
         $payments = collect(PaymentMethods::LABELS)->keys()->mapWithKeys(fn ($k) => ["payment_{$k}" => $request->boolean("payment_{$k}") ? '1' : '0']);
-        if (!$payments->contains('1')) {
-            return back()->withInput()->withErrors(['payment' => 'Phải bật ít nhất một phương thức thanh toán.']);
+        if (!$payments->contains(fn ($v, $k) => $v === '1' && PaymentMethods::ready(substr($k, 8)))) {
+            return back()->withInput()->withErrors(['payment' => 'Phải bật ít nhất một phương thức thanh toán đã cấu hình.']);
         }
 
         $before = [];

@@ -98,7 +98,10 @@
                 <p class="text-slate-500">{{ $order->type === 'delivery' ? 'Giao hàng' : 'Mang đi' }}</p>
                 @if ($order->delivery_address) <p class="text-slate-500">📍 {{ $order->delivery_address }}</p> @endif
                 <p class="text-slate-500">Thanh toán: {{ \App\Support\PaymentMethods::label($order->payment_method) }} · {{ $order->payment_status === 'paid' ? 'Đã trả' : 'Chưa trả' }}</p>
-                @if ($order->payment_method === 'bank')
+                @if (\App\Support\PaymentMethods::paidByTransfer($order))
+                    @if ($order->payment_reported_at && !$order->isPaid())
+                        <p class="text-amber-600 font-medium">Khách báo đã chuyển lúc {{ $order->payment_reported_at->format('H:i d/m/Y') }}</p>
+                    @endif
                     <p class="text-slate-500">Nội dung CK cần có: <strong>{{ \App\Support\PaymentMethods::transferNote($order) }}</strong></p>
                     @if (!$order->isPaid() && $order->status !== 'cancelled')
                         <form method="POST" action="{{ route('manager.orders.paid', $order) }}" class="pt-2">

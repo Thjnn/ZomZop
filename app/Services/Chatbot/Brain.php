@@ -578,7 +578,7 @@ class Brain
         if (in_array('Chuyển khoản', $methods, true)) {
             $text .= "\nChọn Chuyển khoản sẽ có mã QR (VietQR) kèm nội dung chuyển khoản, chi nhánh xác nhận khi nhận được tiền.";
         }
-        $text .= "\nTại quầy nhận tiền mặt, chuyển khoản và thẻ ngân hàng. Ví MoMo/VNPay hiện chưa hỗ trợ.";
+        $text .= "\nTại quầy nhận tiền mặt, chuyển khoản và thẻ ngân hàng.";
 
         return [$text, null, null, ['Phí giao hàng bao nhiêu?']];
     }

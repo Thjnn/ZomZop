@@ -30,6 +30,14 @@ class SettingTest extends TestCase
         ], $over);
     }
 
+    public function test_unconfigured_method_stays_switched_on_in_form(): void
+    {
+        // Trước đây ô PayPal chưa có khoá hiện "tắt", bấm Lưu là tắt luôn, sau này điền khoá vẫn không thấy
+        $this->actingAs($this->makeUser('admin'))->get('/admin/settings')->assertOk()
+            ->assertSee('chưa cấu hình trong .env')
+            ->assertSeeInOrder(['name="payment_paypal"', 'checked', 'PayPal'], false);
+    }
+
     public function test_admin_saves_settings_and_footer_uses_them(): void
     {
         $this->actingAs($this->makeUser('admin'))

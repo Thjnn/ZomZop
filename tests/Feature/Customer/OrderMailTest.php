@@ -63,10 +63,9 @@ class OrderMailTest extends TestCase
 
     public function test_online_payment_queues_paid_mail(): void
     {
-        config(['services.payment_demo' => true]);
         $order = $this->makeOrder($this->makeBranch(), ['payment_method' => 'momo']);
 
-        $this->actingAs($order->user)->post(route('payment.demo.complete', $order), ['result' => 'success']);
+        app(\App\Services\PaymentGateway::class)->markPaid($order->id, (int) $order->total, 'momo');
 
         Mail::assertQueued(OrderMail::class, fn ($m) => $m->kind === 'paid');
     }
