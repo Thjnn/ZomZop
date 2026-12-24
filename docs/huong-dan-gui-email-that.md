@@ -11,7 +11,7 @@ Các thư ZomZop gửi:
 | Đã thanh toán | MoMo, VNPay, PayPal trả xong hoặc quản lý xác nhận chuyển khoản | Có |
 | Mã giảm giá | Admin gửi mã | Có |
 
-Thư "Có" queue chỉ đi khi đang chạy `php artisan queue:work` (hoặc `composer dev`). Thư đơn hàng chỉ gửi cho khách đã xác thực email; đơn POS tại quầy không gửi.
+Thư "Có" queue chỉ đi khi đang chạy `npm run dev`, `composer dev` hoặc `php artisan queue:work`. Thư đơn hàng chỉ gửi cho khách đã xác thực email; đơn POS tại quầy không gửi.
 
 Mặc định `.env` để `MAIL_MAILER=log`: thư **không gửi đi** mà chỉ ghi vào `storage/logs/laravel.log`.
 Khi chạy trên máy mình (`APP_ENV=local`, mở bằng `http://localhost:8000`) trang "Xác thực email" sẽ hiện sẵn link để bấm, nên vẫn thử đăng ký được.
@@ -42,7 +42,7 @@ MAIL_FROM_NAME="ZomZop"
 ```
 php artisan config:clear
 ```
-Thư xác thực / đặt lại mật khẩu gửi ngay. Thư đơn hàng và mã giảm giá đi qua queue nên cần `php artisan queue:work` (hoặc `composer dev`).
+Thư xác thực / đặt lại mật khẩu gửi ngay. Thư đơn hàng và mã giảm giá đi qua queue nên cần `npm run dev`, `composer dev` hoặc `php artisan queue:work`.
 
 ## Kiểm tra
 Đăng ký một tài khoản bằng email thật → hộp thư nhận "Mã xác thực tài khoản ZomZop" có mã 6 số; nhập mã vào trang web là xong (xem cả mục Spam).

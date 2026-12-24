@@ -4,7 +4,7 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "concurrently -c \"#93c5fd,#fdba74\" --names=server,vite \"php artisan serve\" \"npm run dev:vite\"",
+        "dev": "concurrently -c \"#93c5fd,#c4b5fd,#fdba74\" --names=server,mail,vite \"php artisan serve\" \"php artisan queue:listen --tries=3 --backoff=10\" \"npm run dev:vite\"",
         "dev:vite": "vite"
     },
     "devDependencies": {
